@@ -1,0 +1,9 @@
+{
+  "name": "Road Costing · کارگەی جادە",
+  "short_name": "Road Costing",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1b1f26",
+  "theme_color": "#1b1f26",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

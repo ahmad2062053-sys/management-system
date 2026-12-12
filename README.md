@@ -1,28 +1,33 @@
 # Road Costing · کارگەی جادە
 
 Road construction costing app for **کارگەی قیری عبدالڕزاق ڕشید** — built by Eng. Ahmad Abdulghani (CodeX).
-Kurdish (Sorani) + English, mobile and laptop, dates as dd/mm/yyyy.
 
-## What the app does
+## What the system does
 
-| Tab | Purpose |
+A complete costing system for a road contractor working in Iraq and the Kurdistan Region.
+Kurdish (Sorani), Arabic and English · light and dark · phone and laptop · dates dd/mm/yyyy · IQD with optional USD.
+
+| Module | Purpose |
 |---|---|
-| **Dashboard · داشبۆرد** | Owner view per project: days left to deadline, today's loads, total loads/quantity, project timeline, loads per day |
-| **Projects · پڕۆژەکان** | Contract setup: name, location, unit (m² or tonne), price per unit, IQD/USD, road area, contract date, start date, deadline, warranty, contract photo. Finish & archive, print/report |
-| **Daily · ڕۆژانە** | Daily loads per project with person in charge (Dedawan & Mawlan, Safa, Omar) and number of loads |
-| **Staff · کارمەندان** | Staff with daily wage; work days per project; overtime after 4 pm = daily wage ÷ 8 per hour; two projects in one day = one daily wage; statements by date range (copy text / PDF / PNG / CSV) |
-| **Loads · بارەکان** | Every truck load from the wasl: date, driver, truck no. (auto-filled), material (Sub-base / Stabilizer / Binder, never mixed), tonnes (e.g. 34,870) or metres, price per tonne per delivery batch |
-| **Driver account · حیسابی شۆفێر** | Driver statement as a ticket: loads table, total cost, paid, remaining, signatures; payments recorded at any time |
-
-Settings: company name on reports, names under the signature lines.
+| **Dashboard** | Work done vs costs (chart), profit, money owed to us and by us, cost breakdown, active projects with time/work progress, alerts (deadlines, behind schedule, over budget, unpaid certificates), today on site, recent activity |
+| **Projects** | Contract setup (client, contract no., governorate, unit & unit price, contract quantity, road length/width/thickness, budget, retention, dates, warranty, contract photo). Each project has Overview · BOQ · Costs · Loads · Daily · Client money |
+| **BOQ & progress** | Bill of quantities (14 standard road items in one click), measured progress per item, earned value. Projects without a BOQ use unit price × tonnes from loads or measured quantity |
+| **Certificates & payments (مستخلص)** | Interim payment certificates with retention %, tax %, advance recovery, other deductions and net payable; printable certificate with quantities table; client receipts; client accounts |
+| **Daily log** | Daily loads per project and person in charge, workers on site, notes |
+| **Truck loads** | Every load from the ticket (wasl): driver, truck (auto-filled), material, tonnes (34,870 = 34.87 t) or m³, haul price |
+| **Equipment** | Owned/rented machines (paver, roller, grader…), hourly/daily/monthly/trip rates, usage per project, fuel & repairs |
+| **Staff** | Daily attendance sheet, overtime after 16:00 = daily wage ÷ 8 per hour, split day between two projects, payroll, advances/bonuses/deductions |
+| **Drivers** | Driver accounts and printable statements, payments |
+| **Expenses** | Materials, fuel, rent, repairs, food, fees… per project or company overhead, cash or on credit |
+| **Suppliers** | Credit purchases, payments and balances |
+| **Reports** | P&L by project, monthly summary, cost breakdown, materials delivered, driver balances, payroll, supplier balances, client receivables, equipment costs, everything we owe — print, PDF, Excel/CSV, WhatsApp text |
+| **Settings** | Company name & logo, signatures, USD rate, default retention/tax, overtime rules, backup download/restore |
 
 ## How it runs
 
-- `server.js` — plain Node.js (no npm packages needed). Serves the app, stores data, sends live updates to every open phone/laptop.
-- `public/index.html` — the whole app UI (originally built as a Claude artifact).
-- `public/claude-shim.js` — replaces the Claude artifact runtime (`claude.use("db" | "user" | "assets" | "downloads")`) with this server's API, so the UI works unchanged.
-- `public/login.html` — password login.
-- `seed.json` — the data already entered in the Claude version (3 projects, 9 loads, 3 people in charge, 4 staff, 12 work days, settings). Loaded **only on the very first start**, when there is no database yet.
+- `server.js` — plain Node.js (no npm packages). Serves the app, stores data, sends live updates to every open phone/laptop, gzip, login rate-limit, daily automatic backups (`DATA_DIR/backups`, last 30 kept).
+- `public/` — the app: `index.html`, `login.html`, `css/app.css`, `js/` (ES modules, no build step; `js/views/` has one file per module, `js/dict.js` has all translations).
+- `seed.json` — the data entered in the first version. Loaded **only on the very first start**, when there is no database yet.
 - Data is saved to `DATA_DIR/db.json` and photos to `DATA_DIR/blobs/`.
 
 ### Roles
@@ -53,4 +58,4 @@ ADMIN_PASSWORD=admin node server.js
 3. Service → **Volumes** → add a volume mounted at `/data` (**required**, otherwise data is lost on every redeploy).
 4. Settings → Networking → **Generate Domain**.
 
-Backup: while logged in as admin, open `/api/export` to download all data as JSON.
+Backup: Settings → Download backup (or `/api/export` while logged in as admin). Restore from Settings; the server keeps a copy of the data before every restore.

@@ -1,36 +1,79 @@
 <!doctype html>
-<html lang="ku" dir="rtl">
+<html lang="ckb" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Login · چوونەژوورەوە</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1f26">
+<title>Login · Road Costing</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mut:#5c5b55;--line:#e3e0d8;--acc:#9a5a0c;--bad:#a3281f}
-@media(prefers-color-scheme:dark){:root{--bg:#171716;--card:#232321;--ink:#f1efe8;--mut:#b2afa5;--line:#3a3935;--acc:#f0a54a;--bad:#ff8a80}}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:Inter,'Noto Sans Arabic',sans-serif}
-form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(360px,90vw);display:flex;flex-direction:column;gap:14px}
-h1{margin:0;font-size:22px}p{margin:0;color:var(--mut);font-size:14px}
-input,button{font:inherit;min-height:46px;border-radius:10px;padding:0 12px}
-input{border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-button{border:0;background:var(--acc);color:var(--bg);font-weight:700;cursor:pointer}
+:root{--bg:#f3f4f6;--card:#fff;--ink:#14171c;--mut:#6b7280;--line:#d2d7df;--brand:#f5b400;--asph:#1b1f26;--bad:#b42324}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#161a1f;--ink:#eef0f3;--mut:#8b929e;--line:#343b46;--bad:#ff8585}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic",Inter,system-ui,sans-serif}
+html[dir=ltr] body{font-family:Inter,"Noto Sans Arabic",system-ui,sans-serif}
+.hero{background:var(--asph);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:48px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset-inline-end:-60px;top:0;bottom:0;width:120px;background:repeating-linear-gradient(180deg,var(--brand) 0 60px,transparent 60px 110px);opacity:.9;transform:skewX(-8deg)}
+.logo{display:flex;align-items:center;gap:14px;font-weight:800;font-size:18px}
+.logo img{width:48px;height:48px}
+.hero h1{font-size:34px;line-height:1.25;margin:0 0 12px;max-width:460px}
+.hero p{color:#b9bfca;margin:0;max-width:440px;line-height:1.7}
+.feat{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;max-width:460px}
+.feat span{border:1px solid #343b46;border-radius:99px;padding:5px 12px;font-size:13px;color:#dfe3ea}
+.side{display:grid;place-items:center;padding:24px}
+form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:32px;width:min(400px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(16,24,40,.12)}
+h2{margin:0;font-size:22px}
+.sub{margin:0;color:var(--mut);font-size:14px}
+label{font-size:13px;font-weight:600;color:var(--mut)}
+input{font:inherit;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font-size:16px;width:100%}
+input:focus{outline:none;border-color:#e0a400;box-shadow:0 0 0 3px rgba(245,180,0,.3)}
+button{font:inherit;height:48px;border:0;border-radius:12px;background:var(--brand);color:#1b1f26;font-weight:800;font-size:16px;cursor:pointer}
+button:hover{background:#e0a400}
+button:disabled{opacity:.6}
 .e{color:var(--bad);font-size:14px;min-height:20px}
-a{color:var(--mut);font-size:13px;text-align:center}
+.view{color:var(--mut);font-size:14px;text-align:center;text-decoration:none}
+.langs{display:flex;gap:6px;justify-content:center}
+.langs a{font-size:13px;color:var(--mut);text-decoration:none;padding:4px 10px;border-radius:8px;cursor:pointer}
+.langs a.on{background:var(--bg);color:var(--ink);font-weight:700}
+@media(max-width:860px){body{grid-template-columns:1fr}.hero{padding:28px 24px;min-height:auto}.hero h1{font-size:24px}.hero p,.feat{display:none}.hero::after{width:60px}.side{align-items:start;padding:20px 16px}}
 </style>
 </head>
 <body>
-<form id="f">
-  <h1>🛣️ Road Costing · کارگەی جادە</h1>
-  <p>وشەی نهێنی بنووسە · Enter password</p>
-  <input id="pw" type="password" autocomplete="current-password" autofocus>
-  <button>چوونەژوورەوە · Login</button>
-  <div class="e" id="e"></div>
-  <a href="/">← بینین بەبێ چوونەژوورەوە · View only</a>
-</form>
+<section class="hero">
+  <div class="logo"><img src="/icon.svg" alt=""><span id="t_app">Road Costing</span></div>
+  <div><h1 id="t_h">—</h1><p id="t_p">—</p><div class="feat" id="t_f"></div></div>
+  <div style="color:#8b929e;font-size:13px">© <span id="yr"></span></div>
+</section>
+<section class="side">
+  <form id="f">
+    <div class="langs" id="langs"></div>
+    <h2 id="t_login">—</h2>
+    <p class="sub" id="t_sub">—</p>
+    <label for="pw" id="t_pw">—</label>
+    <input id="pw" type="password" autocomplete="current-password" autofocus dir="ltr">
+    <button id="go">—</button>
+    <div class="e" id="e"></div>
+    <a class="view" href="/" id="t_view">—</a>
+  </form>
+</section>
 <script>
-document.getElementById("f").onsubmit=async function(ev){ev.preventDefault();
- var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("pw").value})});
- if(r.ok)location.href="/";else document.getElementById("e").textContent="وشەی نهێنی هەڵەیە · Wrong password";};
+var T={
+ ku:{app:"کارگەی جادە",h:"سیستەمی تێچووی ڕێگاوبان بۆ بەڵێندەران",p:"پڕۆژە، بار، کارمەند، ئامێر، خەرجی و مستەخلەسەکانت لە یەک شوێن — زیندوو لەسەر مۆبایل و لاپتۆپ.",f:["پڕۆژە و BOQ","بارەکانی ئۆتۆمبێل","کرێی کارمەندان","ئامێر و سووتەمەنی","مستەخلەس","ڕاپۆرتی قازانج"],login:"چوونەژوورەوە",sub:"وشەی نهێنی بنووسە",pw:"وشەی نهێنی",go:"چوونەژوورەوە",bad:"وشەی نهێنی هەڵەیە",many:"هەوڵی زۆر درا، ١٥ خولەک چاوەڕێ بکە",view:"← بینین بەبێ چوونەژوورەوە"},
+ ar:{app:"كارگەی جادە",h:"نظام كلفة الطرق للمقاولين",p:"المشاريع والحمولات والعمال والآليات والمصاريف والمستخلصات في مكان واحد — مباشر على الهاتف والحاسوب.",f:["المشاريع وجدول الكميات","حمولات السيارات","أجور العمال","الآليات والوقود","المستخلصات","تقارير الأرباح"],login:"تسجيل الدخول",sub:"أدخل كلمة المرور",pw:"كلمة المرور",go:"دخول",bad:"كلمة المرور غير صحيحة",many:"محاولات كثيرة، انتظر ١٥ دقيقة",view:"← العرض بدون تسجيل دخول"},
+ en:{app:"Road Costing",h:"Road construction costing for contractors",p:"Projects, truck loads, staff, equipment, expenses and payment certificates in one place — live on phone and laptop.",f:["Projects & BOQ","Truck loads","Staff payroll","Equipment & fuel","Payment certificates","Profit reports"],login:"Sign in",sub:"Enter your password",pw:"Password",go:"Sign in",bad:"Wrong password",many:"Too many attempts, wait 15 minutes",view:"View without signing in →"}};
+var L="ku";try{L=localStorage.getItem("rc.lang")||"ku"}catch(e){}if(!T[L])L="ku";
+function paint(){var x=T[L];document.documentElement.dir=L==="en"?"ltr":"rtl";document.documentElement.lang=L==="ku"?"ckb":L;
+ ["app","h","p","login","sub","pw","view"].forEach(function(k){document.getElementById("t_"+k).textContent=x[k]});
+ document.getElementById("go").textContent=x.go;document.getElementById("t_f").innerHTML=x.f.map(function(s){return"<span>"+s+"</span>"}).join("");
+ document.getElementById("langs").innerHTML=[["ku","کوردی"],["ar","العربية"],["en","English"]].map(function(l){return'<a data-l="'+l[0]+'" class="'+(l[0]===L?"on":"")+'">'+l[1]+"</a>"}).join("");
+ document.title=x.login+" · "+x.app}
+paint();document.getElementById("yr").textContent=new Date().getFullYear();
+document.getElementById("langs").onclick=function(e){var a=e.target.closest("[data-l]");if(!a)return;L=a.dataset.l;try{localStorage.setItem("rc.lang",L)}catch(x){}paint()};
+fetch("/api/me").then(function(r){return r.ok?r.json():null}).then(function(m){if(m&&!m.viewNeedsLogin)return;document.getElementById("t_view").style.display=m?"":"none"}).catch(function(){});
+document.getElementById("f").onsubmit=async function(ev){ev.preventDefault();var b=document.getElementById("go");b.disabled=true;
+ try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("pw").value})});
+ if(r.ok){location.href="/";return}document.getElementById("e").textContent=r.status===429?T[L].many:T[L].bad}catch(e){document.getElementById("e").textContent=String(e)}b.disabled=false};
 </script>
 </body>
 </html>

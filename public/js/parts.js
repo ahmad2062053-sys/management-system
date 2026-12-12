@@ -1,0 +1,469 @@
+// Shared forms and table columns used by several pages.
+import { t } from "./i18n.js";
+import * as store from "./store.js";
+import * as C from "./calc.js";
+import * as L from "./lists.js";
+import { openForm, setField, badge, photo, icon } from "./ui.js";
+import { esc, money, num, qty, fmtDate, todayISO, tonnes, sum } from "./util.js";
+
+const pv = (rows) => rows.map(([k, v, cls]) => `<div class="pv-row ${cls || ""}"><span>${k}</span><b>${v}</b></div>`).join("");
+const keepOpt = (opts, v) => (v && !opts.some((o) => String(o[0]) === String(v)) ? opts.concat([[v, v]]) : opts);
+const save = (col, id) => (vals) => store.put(col, id, Object.assign({}, id ? store.get(col, id) : {}, vals));
+const remover = (col, id) => (id ? () => store.del(col, id) : null);
+
+export const GOVS = ["Erbil", "Sulaymaniyah", "Duhok", "Halabja", "Kirkuk", "Nineveh", "Baghdad", "Basra", "Anbar", "Babil", "Karbala", "Najaf", "Diyala", "Saladin", "Wasit", "Maysan", "Dhi Qar", "Muthanna", "Qadisiyyah"];
+export const govLabel = (g) => (GOVS.includes(g) ? t("gov_" + g) : g || "");
+
+// ---------- projects ----------
+export function projectForm(p = {}) {
+  const id = p.id, s = store.settings();
+  openForm({
+    title: id ? t("editProject") : t("newProject"), wide: true,
+    value: Object.assign({ cur: "IQD", unit: "m2", active: true, retention: s.retention, progSrc: "" }, p),
+    fields: [
+      { type: "section", label: t("secBasic") },
+      { k: "name", label: t("projectName"), req: true },
+      { k: "client", label: t("client"), ph: t("clientPh") },
+      { k: "contractNo", label: t("contractNo") },
+      { k: "gov", label: t("governorate"), type: "select", opts: GOVS.map((g) => [g, t("gov_" + g)]).concat(p.gov && !GOVS.includes(p.gov) ? [[p.gov, p.gov]] : []) },
+      { k: "loc", label: t("location"), span: 2, ph: t("locationPh") },
+      { type: "section", label: t("secContract") },
+      { k: "unit", label: t("priceUnit"), type: "select", opts: L.projectUnitOpts(), blank: false },
+      { k: "price", label: t("unitPrice"), type: "money", req: true },
+      { k: "cur", label: t("currency"), type: "cur" },
+      { k: "cqty", label: t("contractQty"), type: "qty", hint: t("contractQtyHint") },
+      { k: "area", label: t("roadArea"), type: "qty" },
+      { k: "length", label: t("roadLength"), type: "qty" },
+      { k: "width", label: t("roadWidth"), type: "qty" },
+      { k: "thick", label: t("asphaltThick"), type: "qty" },
+      { k: "budget", label: t("budget"), type: "money", hint: t("budgetHint") },
+      { k: "retention", label: t("retentionPct"), type: "pct" },
+      { k: "progSrc", label: t("progSrc"), type: "select", opts: [["loads", t("progFromLoads")], ["manual", t("progManual")]], blank: t("progAuto"), span: 2 },
+      { type: "section", label: t("secDates") },
+      { k: "cdate", label: t("contractDate"), type: "date" },
+      { k: "start", label: t("startDate"), type: "date" },
+      { k: "deadline", label: t("deadline"), type: "date" },
+      { k: "war", label: t("warranty"), ph: t("warrantyPh") },
+      { type: "section", label: t("secOther") },
+      { k: "photoId", label: t("contractPhoto"), type: "photo" },
+      { k: "active", label: t("projectActive"), type: "check" },
+      { k: "note", label: t("notes"), type: "textarea", span: 2 },
+    ],
+    preview: (v) => {
+      const q = Number(v.cqty) || (v.unit === "m2" ? Number(v.area) || 0 : 0);
+      return q && v.price ? pv([[t("contractValue"), money(q * v.price, v.cur), "total"]]) : "";
+    },
+    onSubmit: async (v) => {
+      const nid = await save("projects", id)(v);
+      if (!id) location.hash = "#/project/" + nid;
+    },
+    onDelete: id ? async () => { await store.del("projects", id); location.hash = "#/projects"; } : null,
+  });
+}
+
+// ---------- truck loads ----------
+// Remember the last project used for a new load, so daily entry is faster.
+const lastProject = () => { const id = localStorage.getItem("rc.lastProject"); const p = id && store.get("projects", id); return p && C.isActive(p) ? id : ""; };
+export function loadForm(l = {}) {
+  const id = l.id;
+  openForm({
+    title: id ? t("editLoad") : t("newLoad"),
+    value: Object.assign({ date: todayISO(), unit: "tonne", project: id ? "" : lastProject() }, l),
+    fields: [
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, l.project) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "driver", label: t("driver"), type: "list", req: true, opts: C.driverNames },
+      { k: "truck", label: t("truckNo"), ltr: true },
+      { k: "material", label: t("material"), type: "select", opts: keepOpt(L.matOpts(), l.material) },
+      { k: "unit", label: t("unit"), type: "select", opts: L.loadUnitOpts(), blank: false },
+      { k: "qty", label: t("quantity"), type: "qty", req: true, comma: true, hint: t("qtyHint") },
+      { k: "price", label: t("haulPrice"), type: "money", hint: t("haulPriceHint") },
+      { k: "wasl", label: t("ticketNo"), ltr: true },
+      { k: "note", label: t("note") },
+    ],
+    onInput: (v, root, key) => {
+      if (key === "driver") { const tr = C.truckOf(v.driver); if (tr) { setField(root, "truck", tr); return true; } }
+    },
+    preview: (v) => (v.qty && v.price ? pv([[t("totalCost"), money(v.qty * v.price), "total"]]) : ""),
+    onSubmit: (v) => { if (!id && v.project) localStorage.setItem("rc.lastProject", v.project); return save("loads", id)(v); },
+    saveNew: (v) => ({ project: v.project, date: v.date, driver: v.driver, truck: v.truck, material: v.material, unit: v.unit, price: v.price }),
+    onDelete: remover("loads", id),
+  });
+}
+export function loadCols({ project = true, driver = true } = {}) {
+  return [
+    { label: t("date"), get: (l) => `<span class="nowrap" dir="ltr">${fmtDate(l.date)}</span>` },
+    project && { label: t("project"), get: (l) => esc(C.projectName(l.project)) },
+    driver && { label: t("driver"), get: (l) => `<div class="cell-2"><span class="t-main">${esc(l.driver)}</span><span class="t-sub" dir="ltr">${esc(l.truck || "")}</span></div>` },
+    { label: t("material"), get: (l) => esc(L.matLabel(l.material)) },
+    { label: t("ticketNo"), get: (l) => `<span dir="ltr">${esc(l.wasl || "")}</span>` },
+    { label: t("quantity"), cls: "num", get: (l) => qty(l.qty, l.unit) + " " + L.loadUnit(l.unit) },
+    { label: t("haulPrice"), cls: "num", get: (l) => (l.price ? num(l.price) : "—") },
+    { label: t("total"), cls: "num", get: (l) => `<b>${num(C.loadCost(l))}</b>` },
+  ].filter(Boolean);
+}
+export function loadTotals(rows) {
+  const tn = sum(rows.filter((l) => l.unit !== "meter"), (l) => l.qty), mt = sum(rows.filter((l) => l.unit === "meter"), (l) => l.qty);
+  return { n: rows.length, tn, mt, cost: sum(rows, C.loadCost), qtyText: [tn ? tonnes(tn) + " " + t("u_tonneShort") : "", mt ? num(mt, 2) + " " + t("u_meterShort") : ""].filter(Boolean).join(" + ") || "0" };
+}
+
+// ---------- daily log ----------
+export function dailyForm(d = {}) {
+  const id = d.id;
+  const ms = store.list("masuls").map((m) => m.name).filter(Boolean).sort();
+  openForm({
+    title: id ? t("editDaily") : t("newDaily"),
+    value: Object.assign({ date: todayISO(), unit: "tonne" }, d),
+    fields: [
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, d.project) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "masul", label: t("inCharge"), type: "select", req: true, opts: keepOpt(ms.map((x) => [x, x]), d.masul) },
+      { k: "count", label: t("loadCount"), type: "int", req: true },
+      { k: "material", label: t("material"), type: "select", opts: keepOpt(L.matOpts(), d.material) },
+      { k: "unit", label: t("unit"), type: "select", opts: L.loadUnitOpts(), blank: false },
+      { k: "qty", label: t("quantity"), type: "qty", comma: true, hint: t("qtyHint") },
+      { k: "workers", label: t("workersOnSite"), type: "int" },
+      { k: "note", label: t("dailyNote"), type: "textarea", span: 2, ph: t("dailyNotePh") },
+    ],
+    onSubmit: save("daily", id),
+    saveNew: (v) => ({ project: v.project, date: v.date, material: v.material, unit: v.unit }),
+    onDelete: remover("daily", id),
+    note: !ms.length ? t("addInChargeFirst") : "",
+  });
+}
+
+// ---------- expenses ----------
+export function expenseForm(e = {}) {
+  const id = e.id;
+  openForm({
+    title: id ? t("editExpense") : t("newExpense"),
+    value: Object.assign({ date: todayISO(), cur: "IQD", pay: "cash", cat: "materials" }, e),
+    fields: [
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "project", label: t("project"), type: "select", opts: C.projectOpts(true, e.project), blank: t("overheadGeneral") },
+      { k: "cat", label: t("category"), type: "select", req: true, opts: L.catOpts(), blank: false },
+      { k: "desc", label: t("description"), req: true, ph: t("expDescPh") },
+      { k: "qty", label: t("quantity"), type: "qty" },
+      { k: "unit", label: t("unit"), type: "select", opts: L.unitOpts() },
+      { k: "price", label: t("unitPriceShort"), type: "money" },
+      { k: "amount", label: t("amount"), type: "money", req: true, hint: t("amountHint") },
+      { k: "cur", label: t("currency"), type: "cur" },
+      { k: "pay", label: t("payMode"), type: "select", blank: false, opts: [["cash", t("payCash")], ["credit", t("payCredit")]] },
+      { k: "supplier", label: t("supplier"), type: "select", opts: C.optsOf("suppliers", e.supplier), show: (v) => true },
+      { k: "equipment", label: t("machine"), type: "select", opts: C.optsOf("equipment", e.equipment), show: (v) => ["fuel", "maintenance", "equipRent"].includes(v.cat) },
+      { k: "ref", label: t("invoiceRef"), ltr: true },
+      { k: "photoId", label: t("receiptPhoto"), type: "photo" },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    onInput: (v, root, key) => {
+      if ((key === "qty" || key === "price") && v.qty !== "" && v.price !== "") { setField(root, "amount", Math.round(v.qty * v.price * 100) / 100, "money"); return true; }
+    },
+    preview: (v) => (v.amount && v.cur === "USD" ? pv([[t("inIQD"), money(C.toIQD(v.amount, "USD"))]]) : ""),
+    onSubmit: (v) => { if (v.pay === "credit" && !v.supplier) { throw new Error(t("creditNeedsSupplier")); } return save("expenses", id)(v); },
+    saveNew: (v) => ({ date: v.date, project: v.project, cat: v.cat, cur: v.cur, pay: v.pay, supplier: v.supplier }),
+    onDelete: remover("expenses", id),
+  });
+}
+export function expenseCols({ project = true } = {}) {
+  return [
+    { label: t("date"), get: (e) => `<span class="nowrap" dir="ltr">${fmtDate(e.date)}</span>` },
+    { label: t("description"), get: (e) => `<div class="cell-2"><span class="t-main">${esc(e.desc || "")}</span><span class="t-sub">${esc(L.catLabel(e.cat))}${e.qty ? " · " + num(e.qty, 2) + " " + esc(L.unitLabel(e.unit)) : ""}</span></div>` },
+    project && { label: t("project"), get: (e) => (e.project ? esc(C.projectName(e.project)) : `<span class="muted">${t("overheadGeneral")}</span>`) },
+    { label: t("supplier"), get: (e) => esc(C.nameOf("suppliers", e.supplier)) + (e.pay === "credit" ? " " + badge(t("payCredit"), "warn") : "") },
+    { label: "", get: (e) => (e.photoId ? `<span class="muted" title="${t("receiptPhoto")}">${icon("image")}</span>` : "") },
+    { label: t("amount"), cls: "num", get: (e) => `<b>${money(e.amount, e.cur)}</b>` },
+  ].filter(Boolean);
+}
+
+// ---------- driver payments ----------
+export function driverPayForm(p = {}) {
+  const id = p.id;
+  openForm({
+    title: id ? t("editPayment") : t("payDriver"),
+    value: Object.assign({ date: todayISO(), method: "cash" }, p),
+    fields: [
+      { k: "driver", label: t("driver"), type: "list", req: true, opts: C.driverNames },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "amount", label: t("amountIQD"), type: "money", req: true },
+      { k: "project", label: t("project"), type: "select", opts: C.projectOpts(false), blank: t("allProjects") },
+      { k: "method", label: t("payMethod"), type: "select", opts: L.payMethodOpts(), blank: false },
+      { k: "note", label: t("note") },
+    ],
+    onSubmit: save("payments", id),
+    onDelete: remover("payments", id),
+  });
+}
+
+// ---------- client certificates (مستخلص) ----------
+export function invoiceForm(i = {}) {
+  const id = i.id, s = store.settings();
+  const p0 = i.project ? store.get("projects", i.project) : null;
+  const nextNo = (pid) => String(store.list("invoices").filter((x) => x.project === pid).length + 1);
+  openForm({
+    title: id ? t("editCert") : t("newCert"), wide: true,
+    value: Object.assign({ date: todayISO(), status: "submitted", retPct: p0 && p0.retention !== "" && p0.retention != null ? p0.retention : s.retention, taxPct: s.tax, no: i.project && !id ? nextNo(i.project) : "" }, i),
+    fields: [
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(false, i.project) },
+      { k: "no", label: t("certNo"), req: true, ltr: true },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "status", label: t("status"), type: "select", opts: L.invStatusOpts(), blank: false },
+      { k: "from", label: t("periodFrom"), type: "date" },
+      { k: "to", label: t("periodTo"), type: "date" },
+      { k: "amount", label: t("workValue"), type: "money", req: true, span: 2, hint: t("workValueHint") },
+      { type: "section", label: t("deductions") },
+      { k: "retPct", label: t("retentionPct"), type: "pct" },
+      { k: "taxPct", label: t("taxPct"), type: "pct" },
+      { k: "advance", label: t("advanceRecovery"), type: "money" },
+      { k: "other", label: t("otherDeductions"), type: "money" },
+      { k: "otherNote", label: t("otherDeductionsNote"), span: 2 },
+      { k: "photoId", label: t("certPhoto"), type: "photo" },
+      { k: "note", label: t("note"), type: "textarea" },
+    ],
+    onInput: (v, root, key) => {
+      if (key === "project" && v.project && !id) {
+        const p = store.get("projects", v.project);
+        setField(root, "no", nextNo(v.project));
+        if (p && p.retention !== "" && p.retention != null) setField(root, "retPct", p.retention);
+        return true;
+      }
+      if ((key === "project" || key === "from" || key === "to") && v.project && !id) {
+        const p = store.get("projects", v.project);
+        if (p && (v.from || v.to)) {
+          const val = C.earned(p, v.from, v.to) / (p.cur === "USD" ? C.rate() : 1);
+          if (val > 0) { setField(root, "amount", Math.round(val), "money"); return true; }
+        }
+      }
+    },
+    preview: (v) => {
+      if (!v.amount) return "";
+      const p = store.get("projects", v.project), cur = (p && p.cur) || "IQD", n = C.invNet(v);
+      return pv([[t("workValue"), money(n.gross, cur)], [t("retention") + " (" + num(v.retPct || 0, 2) + "%)", "− " + money(n.ret, cur)], [t("tax") + " (" + num(v.taxPct || 0, 2) + "%)", "− " + money(n.tax, cur)], [t("advanceRecovery"), "− " + money(n.adv, cur)], [t("otherDeductions"), "− " + money(n.oth, cur)], [t("netPayable"), money(n.net, cur), "total"]]);
+    },
+    onSubmit: save("invoices", id),
+    onDelete: remover("invoices", id),
+  });
+}
+export function receiptForm(r = {}) {
+  const id = r.id;
+  const invOpts = () => store.list("invoices").filter((i) => !r.project || i.project === r.project).map((i) => [i.id, C.projectName(i.project) + " · #" + (i.no || "") + " · " + fmtDate(i.date)]);
+  openForm({
+    title: id ? t("editReceipt") : t("newReceipt"),
+    value: Object.assign({ date: todayISO(), method: "transfer", cur: r.project ? (store.get("projects", r.project) || {}).cur || "IQD" : "IQD" }, r),
+    fields: [
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(false, r.project) },
+      { k: "invoice", label: t("forCert"), type: "select", opts: invOpts, blank: t("none") },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "amount", label: t("amount"), type: "money", req: true },
+      { k: "cur", label: t("currency"), type: "cur" },
+      { k: "method", label: t("payMethod"), type: "select", opts: L.payMethodOpts(), blank: false },
+      { k: "ref", label: t("chequeNo"), ltr: true },
+      { k: "note", label: t("note") },
+    ],
+    onSubmit: save("receipts", id),
+    onDelete: remover("receipts", id),
+  });
+}
+
+// ---------- BOQ & progress ----------
+export function boqForm(b) {
+  const id = b.id, p = store.get("projects", b.project) || {};
+  openForm({
+    title: id ? t("editItem") : t("newItem"),
+    value: Object.assign({ unit: "m2" }, b),
+    fields: [
+      { k: "code", label: t("itemNo"), ltr: true },
+      { k: "unit", label: t("unit"), type: "select", opts: L.unitOpts(), blank: false },
+      { k: "desc", label: t("description"), req: true, span: 2 },
+      { k: "qty", label: t("contractQty"), type: "qty", req: true },
+      { k: "rate", label: t("unitPrice") + " (" + (p.cur || "IQD") + ")", type: "money", req: true },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    preview: (v) => (v.qty && v.rate ? pv([[t("amount"), money(v.qty * v.rate, p.cur), "total"]]) : ""),
+    onSubmit: (v) => store.put("boq", id, Object.assign({}, id ? store.get("boq", id) : {}, v, { project: b.project })),
+    saveNew: (v) => ({ project: b.project, unit: v.unit }),
+    onDelete: remover("boq", id),
+  });
+}
+export function progressForm(g) {
+  const id = g.id, p = store.get("projects", g.project) || {};
+  const items = C.projectBoq(g.project);
+  openForm({
+    title: id ? t("editProgress") : t("addProgress"),
+    value: Object.assign({ date: todayISO() }, g),
+    note: t("progressNote"),
+    fields: [
+      items.length
+        ? { k: "item", label: t("boqItem"), type: "select", req: true, opts: items.map((i) => [i.id, (i.code ? i.code + " · " : "") + i.desc + " (" + L.unitLabel(i.unit) + ")"]) }
+        : { k: "item", label: t("boqItem"), type: "select", opts: [], blank: t("mainItem") + " (" + L.unitLabel(p.unit) + ")" },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "qty", label: t("executedQty"), type: "qty", req: true },
+      { k: "note", label: t("note") },
+    ],
+    onSubmit: (v) => store.put("progress", id, Object.assign({}, id ? store.get("progress", id) : {}, v, { project: g.project })),
+    saveNew: (v) => ({ project: g.project, date: v.date }),
+    onDelete: remover("progress", id),
+  });
+}
+
+// ---------- equipment usage ----------
+export function equseForm(u = {}) {
+  const id = u.id;
+  openForm({
+    title: id ? t("editUsage") : t("newUsage"),
+    value: Object.assign({ date: todayISO(), cur: "IQD" }, u),
+    fields: [
+      { k: "equipment", label: t("machine"), type: "select", req: true, opts: C.optsOf("equipment", u.equipment) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, u.project) },
+      { k: "qty", label: t("usageQty"), type: "qty", req: true, hint: t("usageQtyHint") },
+      { k: "rate", label: t("rate"), type: "money", req: true },
+      { k: "cur", label: t("currency"), type: "cur" },
+      { k: "operator", label: t("operator") },
+      { k: "note", label: t("note") },
+    ],
+    onInput: (v, root, key) => {
+      if (key === "equipment") { const e = store.get("equipment", v.equipment); if (e) { setField(root, "rate", e.rate, "money"); setField(root, "cur", e.cur || "IQD"); return true; } }
+    },
+    preview: (v) => (v.qty && v.rate ? pv([[t("cost"), money(v.qty * v.rate, v.cur), "total"]]) : ""),
+    onSubmit: save("equse", id),
+    saveNew: (v) => ({ date: v.date, project: v.project, equipment: v.equipment, rate: v.rate, cur: v.cur, operator: v.operator }),
+    onDelete: remover("equse", id),
+  });
+}
+export function equseCols({ project = true, machine = true } = {}) {
+  return [
+    { label: t("date"), get: (u) => `<span class="nowrap" dir="ltr">${fmtDate(u.date)}</span>` },
+    machine && { label: t("machine"), get: (u) => `<span class="t-main">${esc(C.nameOf("equipment", u.equipment))}</span>` },
+    project && { label: t("project"), get: (u) => esc(C.projectName(u.project)) },
+    { label: t("operator"), get: (u) => esc(u.operator || "") },
+    { label: t("usageQty"), cls: "num", get: (u) => { const e = store.get("equipment", u.equipment); return num(u.qty, 2) + " " + (e ? t("u_" + (e.rateType || "hour")) : ""); } },
+    { label: t("rate"), cls: "num", get: (u) => money(u.rate, u.cur) },
+    { label: t("cost"), cls: "num", get: (u) => `<b>${money(C.equCost(u))}</b>` },
+  ].filter(Boolean);
+}
+
+// ---------- registers ----------
+export function driverForm(d = {}) {
+  const id = d.id;
+  openForm({
+    title: id ? t("editDriver") : t("newDriver"),
+    value: Object.assign({ active: true }, d),
+    fields: [
+      { k: "name", label: t("driverName"), req: true },
+      { k: "phone", label: t("phone"), ltr: true },
+      { k: "truck", label: t("truckNo"), ltr: true },
+      { k: "owner", label: t("truckOwner") },
+      { k: "rate", label: t("defaultHaulPrice"), type: "money" },
+      { k: "active", label: t("active"), type: "check" },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    onSubmit: async (v) => {
+      const old = id ? store.get("drivers", id) : null;
+      if (!id && store.list("drivers").some((x) => x.name === v.name)) throw new Error(t("nameExists"));
+      await save("drivers", id)(v);
+      // keep the driver's loads and payments together when the name changes
+      if (old && old.name && old.name !== v.name) {
+        for (const l of store.list("loads").filter((x) => x.driver === old.name)) await store.patch("loads", l.id, { driver: v.name });
+        for (const p of store.list("payments").filter((x) => x.driver === old.name)) await store.patch("payments", p.id, { driver: v.name });
+      }
+    },
+    onDelete: remover("drivers", id),
+  });
+}
+export function supplierForm(s = {}) {
+  const id = s.id;
+  openForm({
+    title: id ? t("editSupplier") : t("newSupplier"),
+    value: s,
+    fields: [
+      { k: "name", label: t("supplierName"), req: true },
+      { k: "kind", label: t("supplierKind"), type: "select", opts: L.supKindOpts() },
+      { k: "phone", label: t("phone"), ltr: true },
+      { k: "address", label: t("address") },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    onSubmit: save("suppliers", id),
+    onDelete: remover("suppliers", id),
+  });
+}
+export function supPayForm(p = {}) {
+  const id = p.id;
+  openForm({
+    title: id ? t("editPayment") : t("paySupplier"),
+    value: Object.assign({ date: todayISO(), cur: "IQD", method: "cash" }, p),
+    fields: [
+      { k: "supplier", label: t("supplier"), type: "select", req: true, opts: C.optsOf("suppliers", p.supplier) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "amount", label: t("amount"), type: "money", req: true },
+      { k: "cur", label: t("currency"), type: "cur" },
+      { k: "method", label: t("payMethod"), type: "select", opts: L.payMethodOpts(), blank: false },
+      { k: "note", label: t("note") },
+    ],
+    onSubmit: save("suppay", id),
+    onDelete: remover("suppay", id),
+  });
+}
+export function equipmentForm(e = {}) {
+  const id = e.id;
+  openForm({
+    title: id ? t("editMachine") : t("newMachine"),
+    value: Object.assign({ own: "owned", rateType: "hour", cur: "IQD", active: true }, e),
+    fields: [
+      { k: "name", label: t("machineName"), req: true, ph: t("machineNamePh") },
+      { k: "type", label: t("machineType"), type: "select", opts: L.eqTypeOpts() },
+      { k: "plate", label: t("plateNo"), ltr: true },
+      { k: "own", label: t("ownership"), type: "select", blank: false, opts: [["owned", t("owned")], ["rented", t("rented")]] },
+      { k: "ownerName", label: t("rentedFrom"), show: (v) => v.own === "rented" },
+      { k: "rateType", label: t("rateType"), type: "select", blank: false, opts: L.rateTypeOpts() },
+      { k: "rate", label: t("rate"), type: "money", hint: t("machineRateHint") },
+      { k: "cur", label: t("currency"), type: "cur" },
+      { k: "active", label: t("active"), type: "check" },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    onSubmit: save("equipment", id),
+    onDelete: remover("equipment", id),
+  });
+}
+export function staffForm(s = {}) {
+  const id = s.id;
+  openForm({
+    title: id ? t("editStaff") : t("newStaff"),
+    value: Object.assign({ active: true }, s),
+    fields: [
+      { k: "name", label: t("staffName"), req: true },
+      { k: "role", label: t("jobTitle"), ph: t("jobTitlePh") },
+      { k: "daily", label: t("dailyWage"), type: "money", req: true },
+      { k: "phone", label: t("phone"), ltr: true },
+      { k: "start", label: t("startDate"), type: "date" },
+      { k: "active", label: t("active"), type: "check" },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    note: id ? t("wageChangeNote") : "",
+    onSubmit: save("staff", id),
+    onDelete: remover("staff", id),
+  });
+}
+export function staffPayForm(p = {}) {
+  const id = p.id;
+  openForm({
+    title: id ? t("editPayment") : t("payStaff"),
+    value: Object.assign({ date: todayISO(), kind: "salary" }, p),
+    fields: [
+      { k: "staff", label: t("staffMember"), type: "select", req: true, opts: C.optsOf("staff", p.staff) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "kind", label: t("payKind"), type: "select", opts: L.staffPayOpts(), blank: false },
+      { k: "amount", label: t("amountIQD"), type: "money", req: true },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    onSubmit: save("staffpay", id),
+    onDelete: remover("staffpay", id),
+  });
+}
+
+export const projStatus = (p, st) => {
+  if (!C.isActive(p)) return badge(t("finished"));
+  if (st && st.daysLeft != null && st.daysLeft < 0) return badge(t("overdue"), "bad");
+  if (st && st.daysLeft != null && st.daysLeft <= 14) return badge(t("dueSoon"), "warn");
+  return badge(t("active"), "good");
+};
+export { photo };
