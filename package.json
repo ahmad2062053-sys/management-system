@@ -1,0 +1,12 @@
+{
+  "name": "road-costing",
+  "version": "1.0.0",
+  "description": "Road Costing · کارگەی جادە — road construction costing app (projects, loads, drivers, daily loads, staff, owner reports)",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "ADMIN_PASSWORD=admin node server.js"
+  }
+}

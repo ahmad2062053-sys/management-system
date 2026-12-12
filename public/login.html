@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login · چوونەژوورەوە</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mut:#5c5b55;--line:#e3e0d8;--acc:#9a5a0c;--bad:#a3281f}
+@media(prefers-color-scheme:dark){:root{--bg:#171716;--card:#232321;--ink:#f1efe8;--mut:#b2afa5;--line:#3a3935;--acc:#f0a54a;--bad:#ff8a80}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:Inter,'Noto Sans Arabic',sans-serif}
+form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(360px,90vw);display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:22px}p{margin:0;color:var(--mut);font-size:14px}
+input,button{font:inherit;min-height:46px;border-radius:10px;padding:0 12px}
+input{border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{border:0;background:var(--acc);color:var(--bg);font-weight:700;cursor:pointer}
+.e{color:var(--bad);font-size:14px;min-height:20px}
+a{color:var(--mut);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>🛣️ Road Costing · کارگەی جادە</h1>
+  <p>وشەی نهێنی بنووسە · Enter password</p>
+  <input id="pw" type="password" autocomplete="current-password" autofocus>
+  <button>چوونەژوورەوە · Login</button>
+  <div class="e" id="e"></div>
+  <a href="/">← بینین بەبێ چوونەژوورەوە · View only</a>
+</form>
+<script>
+document.getElementById("f").onsubmit=async function(ev){ev.preventDefault();
+ var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("pw").value})});
+ if(r.ok)location.href="/";else document.getElementById("e").textContent="وشەی نهێنی هەڵەیە · Wrong password";};
+</script>
+</body>
+</html>

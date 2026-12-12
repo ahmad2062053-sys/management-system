@@ -1,0 +1,315 @@
+{
+ "projects": {
+  "0wcjkbddm0b89znehjp6": {
+   "active": true,
+   "area": 0,
+   "createdAt": 1795249332014,
+   "cur": "IQD",
+   "deadline": "",
+   "loc": "",
+   "name": "asko",
+   "photoId": "",
+   "price": 12000,
+   "start": "",
+   "unit": "m2",
+   "war": ""
+  },
+  "q7pfxk7o7xgf4qkg2oel": {
+   "active": false,
+   "area": 0,
+   "createdAt": 1795273447248,
+   "cur": "IQD",
+   "deadline": "",
+   "loc": "",
+   "name": "qaywan",
+   "photoId": "",
+   "price": 13000,
+   "start": "",
+   "unit": "m2",
+   "war": ""
+  },
+  "vtuza47f16bc8zia6dzj": {
+   "active": true,
+   "area": 4500,
+   "createdAt": 1795338448505,
+   "cur": "IQD",
+   "deadline": "2026-11-30",
+   "loc": "gwer road",
+   "name": "krd",
+   "photoId": "",
+   "price": 12000,
+   "start": "2026-11-22",
+   "unit": "m2",
+   "war": "1"
+  }
+ },
+ "loads": {
+  "2992osyb8zbrulk5hfag": {
+   "createdAt": 1795288429484,
+   "date": "2026-01-01",
+   "driver": "ahmad",
+   "material": "Sub-base",
+   "price": 4750,
+   "project": "0wcjkbddm0b89znehjp6",
+   "qty": 34.99,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "2g6tcs12ua8ou4rwyen5": {
+   "createdAt": 1795288292599,
+   "date": "2026-11-21",
+   "driver": "ahmad",
+   "material": "Sub-base",
+   "price": 4500,
+   "project": "q7pfxk7o7xgf4qkg2oel",
+   "qty": 34.87,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "bfvotubwgep1pj3zl0gc": {
+   "createdAt": 1795275690030,
+   "date": "2026-11-21",
+   "driver": "dedawan",
+   "material": "Stabilizer bitumen (قیر ستابلایزەر)",
+   "price": 4750,
+   "project": "q7pfxk7o7xgf4qkg2oel",
+   "qty": 35.5,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "cn2nx3rf4sbkbo80v4ln": {
+   "createdAt": 1795275913812,
+   "date": "2026-01-12",
+   "driver": "dedawan",
+   "material": "Stabilizer bitumen (قیر ستابلایزەر)",
+   "price": 4000,
+   "project": "0wcjkbddm0b89znehjp6",
+   "qty": 34.75,
+   "truck": "22-222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "eilxa1ri28ynrsb9su1o": {
+   "createdAt": 1795288463104,
+   "date": "2026-01-02",
+   "driver": "ahmad",
+   "material": "Stabilizer",
+   "price": 4750,
+   "project": "0wcjkbddm0b89znehjp6",
+   "qty": 35.36,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "jz856sj2ytdzbsvxdjl4": {
+   "createdAt": 1795288322424,
+   "date": "2026-11-21",
+   "driver": "ahmad",
+   "material": "Sub-base",
+   "price": 4500,
+   "project": "q7pfxk7o7xgf4qkg2oel",
+   "qty": 35.43,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "k36mz62v3j7teqjrcap6": {
+   "createdAt": 1795288392501,
+   "date": "2026-01-01",
+   "driver": "ahmad",
+   "material": "Stabilizer",
+   "price": 4750,
+   "project": "0wcjkbddm0b89znehjp6",
+   "qty": 35.56,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "p62qkj00dafkr5pzy8o2": {
+   "createdAt": 1795275604390,
+   "date": "2026-01-01",
+   "driver": "dedawan",
+   "material": "Stabilizer bitumen (قیر ستابلایزەر)",
+   "price": 4750,
+   "project": "q7pfxk7o7xgf4qkg2oel",
+   "qty": 35,
+   "truck": "22-2222",
+   "unit": "tonne",
+   "wasl": ""
+  },
+  "tddeiypk6kq9wgj2hlah": {
+   "createdAt": 1795288252682,
+   "date": "2026-01-01",
+   "driver": "ahmad",
+   "material": "Sub-base",
+   "price": 4500,
+   "project": "q7pfxk7o7xgf4qkg2oel",
+   "qty": 34.26,
+   "truck": "22-3333",
+   "unit": "tonne",
+   "wasl": "2223"
+  }
+ },
+ "payments": {},
+ "daily": {},
+ "masuls": {
+  "m_dedawan_mawlan": {
+   "createdAt": 1,
+   "name": "Dedawan & Mawlan"
+  },
+  "m_omar": {
+   "createdAt": 3,
+   "name": "Omar"
+  },
+  "m_safa": {
+   "createdAt": 2,
+   "name": "Safa"
+  }
+ },
+ "settings": {
+  "main": {
+   "company": "کارگەی قیری عبدالڕزاق ڕشید",
+   "sigA": "احمد",
+   "sigB": "صالح عبدالڕزاق"
+  }
+ },
+ "staff": {
+  "9v53l3o8593h43cvhs75": {
+   "active": true,
+   "createdAt": 1796600644593,
+   "daily": 60000,
+   "name": "haji sayaf"
+  },
+  "cdwzxb031w9co0ytbhrd": {
+   "active": true,
+   "createdAt": 1796600681223,
+   "daily": 50000,
+   "name": "eng.ahmad"
+  },
+  "h1jfxpbpb2jq7g4j82sl": {
+   "active": true,
+   "createdAt": 1796600660030,
+   "daily": 50000,
+   "name": "dldar hamawand"
+  },
+  "qy0fnjv3k2qnmik007ud": {
+   "active": true,
+   "createdAt": 1796600614047,
+   "daily": 50000,
+   "name": "muhammad aso"
+  }
+ },
+ "work": {
+  "w_2026-01-01_9v53l3o8593h43cvhs75": {
+   "createdAt": 1796600740706,
+   "date": "2026-01-01",
+   "name": "haji sayaf",
+   "ot": 5,
+   "project": "0wcjkbddm0b89znehjp6",
+   "staff": "9v53l3o8593h43cvhs75",
+   "wage": 60000
+  },
+  "w_2026-02-02_9v53l3o8593h43cvhs75": {
+   "createdAt": 1796601087069,
+   "date": "2026-02-02",
+   "name": "haji sayaf",
+   "ot": 2,
+   "project": "0wcjkbddm0b89znehjp6",
+   "staff": "9v53l3o8593h43cvhs75",
+   "wage": 60000
+  },
+  "w_2026-04-01_9v53l3o8593h43cvhs75": {
+   "createdAt": 1796861542262,
+   "date": "2026-04-01",
+   "name": "haji sayaf",
+   "ot": 1,
+   "project": "0wcjkbddm0b89znehjp6",
+   "staff": "9v53l3o8593h43cvhs75",
+   "wage": 60000
+  },
+  "w_2026-04-01_cdwzxb031w9co0ytbhrd": {
+   "createdAt": 1796861542697,
+   "date": "2026-04-01",
+   "name": "eng.ahmad",
+   "ot": 1,
+   "project": "0wcjkbddm0b89znehjp6",
+   "staff": "cdwzxb031w9co0ytbhrd",
+   "wage": 50000
+  },
+  "w_2026-04-01_qy0fnjv3k2qnmik007ud": {
+   "createdAt": 1796861543103,
+   "date": "2026-04-01",
+   "name": "muhammad aso",
+   "ot": 1,
+   "project": "0wcjkbddm0b89znehjp6",
+   "staff": "qy0fnjv3k2qnmik007ud",
+   "wage": 50000
+  },
+  "w_2026-06-01_9v53l3o8593h43cvhs75": {
+   "createdAt": 1796861617884,
+   "date": "2026-06-01",
+   "name": "haji sayaf",
+   "ot": 2,
+   "project": "vtuza47f16bc8zia6dzj",
+   "staff": "9v53l3o8593h43cvhs75",
+   "wage": 60000
+  },
+  "w_2026-06-01_cdwzxb031w9co0ytbhrd": {
+   "createdAt": 1796861618780,
+   "date": "2026-06-01",
+   "name": "eng.ahmad",
+   "ot": 2,
+   "project": "vtuza47f16bc8zia6dzj",
+   "staff": "cdwzxb031w9co0ytbhrd",
+   "wage": 50000
+  },
+  "w_2026-06-01_h1jfxpbpb2jq7g4j82sl": {
+   "createdAt": 1796861619187,
+   "date": "2026-06-01",
+   "name": "dldar hamawand",
+   "ot": 2,
+   "project": "vtuza47f16bc8zia6dzj",
+   "staff": "h1jfxpbpb2jq7g4j82sl",
+   "wage": 50000
+  },
+  "w_2026-07-01_9v53l3o8593h43cvhs75": {
+   "createdAt": 1796861655166,
+   "date": "2026-07-01",
+   "name": "haji sayaf",
+   "ot": 3,
+   "project": "vtuza47f16bc8zia6dzj",
+   "staff": "9v53l3o8593h43cvhs75",
+   "wage": 60000
+  },
+  "w_2026-07-01_cdwzxb031w9co0ytbhrd": {
+   "createdAt": 1796861656154,
+   "date": "2026-07-01",
+   "name": "eng.ahmad",
+   "ot": 3,
+   "project": "vtuza47f16bc8zia6dzj",
+   "staff": "cdwzxb031w9co0ytbhrd",
+   "wage": 50000
+  },
+  "w_2026-07-01_h1jfxpbpb2jq7g4j82sl": {
+   "createdAt": 1796861656565,
+   "date": "2026-07-01",
+   "name": "dldar hamawand",
+   "ot": 3,
+   "project": "vtuza47f16bc8zia6dzj",
+   "staff": "h1jfxpbpb2jq7g4j82sl",
+   "wage": 50000
+  },
+  "w_2026-07-01_qy0fnjv3k2qnmik007ud": {
+   "createdAt": 1796861657092,
+   "date": "2026-07-01",
+   "name": "muhammad aso",
+   "ot": 0,
+   "project": "0wcjkbddm0b89znehjp6",
+   "staff": "qy0fnjv3k2qnmik007ud",
+   "wage": 50000
+  }
+ }
+}
