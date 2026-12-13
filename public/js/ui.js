@@ -1,5 +1,5 @@
 // UI kit: buttons, cards, tables, dialogs, forms, filters, toasts, tooltips.
-import { t } from "./i18n.js";
+import { t, lang } from "./i18n.js";
 import { icon } from "./icons.js";
 import { esc, fmtDate, parseDate, parseMoney, parseQty, num, $, $$, todayISO, nd, maskDate, fmtWhen } from "./util.js";
 import * as store from "./store.js";
@@ -19,11 +19,11 @@ export function status(tone, text) {
   const ic = { good: "ok", warn: "clock", bad: "alert", info: "clock" }[tone] || "ok";
   return `<span class="status s-${tone}">${icon(ic)}<span>${text}</span></span>`;
 }
-export function kpi({ label, value, sub, ic, tone, tip, href }) {
+export function kpi({ label, value, sub, ic, tone, tip, href, spark }) {
   const tag = href ? "a" : "div";
-  return `<${tag} class="kpi${tone ? " k-" + tone : ""}"${href ? ` href="${href}"` : ""}${tip ? ` data-tip="${esc(tip)}"` : ""}>
+  return `<${tag} class="kpi${tone ? " k-" + tone : ""}${spark ? " has-spark" : ""}"${href ? ` href="${href}"` : ""}${tip ? ` data-tip="${esc(tip)}"` : ""}>
     <div class="kpi-top"><span class="kpi-label">${label}</span>${ic ? `<span class="kpi-ic">${icon(ic)}</span>` : ""}</div>
-    <div class="kpi-value">${value}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ""}</${tag}>`;
+    <div class="kpi-value">${value}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ""}${spark || ""}</${tag}>`;
 }
 export function empty({ ic = "inbox", title, text, action }) {
   return `<div class="empty">${icon(ic)}<div class="empty-t">${title || t("nothingYet")}</div>${text ? `<div class="empty-x">${text}</div>` : ""}${action || ""}</div>`;
@@ -31,8 +31,12 @@ export function empty({ ic = "inbox", title, text, action }) {
 export function card(title, body, o = {}) {
   return `<section class="card ${o.cls || ""}">${title ? `<header class="card-h"><div><h3>${title}</h3>${o.sub ? `<div class="card-sub">${o.sub}</div>` : ""}</div>${o.actions ? `<div class="card-a">${o.actions}</div>` : ""}</header>` : ""}<div class="card-b${o.flush ? " flush" : ""}">${body}</div></section>`;
 }
+// the app sets this to the menu icon of the current page; page titles show it beside them
+let pageIc = "";
+export const setPageIcon = (ic) => { pageIc = ic || ""; };
 export function pageHead(title, o = {}) {
-  return `<div class="page-h"><div class="page-ht">${o.back ? `<a class="back" href="${o.back}">${icon("prev", "flip")}</a>` : ""}<div><h1>${title}</h1>${o.sub ? `<div class="page-sub">${o.sub}</div>` : ""}</div></div>${o.actions ? `<div class="page-a">${o.actions}</div>` : ""}</div>`;
+  const ic = o.back ? "" : o.ic || pageIc;
+  return `<div class="page-h"><div class="page-ht">${o.back ? `<a class="back" href="${o.back}">${icon("prev", "flip")}</a>` : ""}${ic ? `<span class="page-ic">${icon(ic)}</span>` : ""}<div><h1>${title}</h1>${o.sub ? `<div class="page-sub">${o.sub}</div>` : ""}</div></div>${o.actions ? `<div class="page-a">${o.actions}</div>` : ""}</div>`;
 }
 export function tabs(items, active) {
   return `<nav class="tabs" role="tablist">${items.map((x) => `<a role="tab" class="tab${x.key === active ? " on" : ""}" href="${x.href}"${x.key === active ? ' aria-selected="true"' : ""}>${x.ic ? icon(x.ic) : ""}<span>${x.label}</span>${x.count != null ? `<em>${x.count}</em>` : ""}</a>`).join("")}</nav>`;
@@ -55,12 +59,15 @@ export function table({ cols, rows, act, empty: emp, foot, limit, moreAct = "mor
   if (!rows.length) return emp || empty({});
   const shown = limit ? rows.slice(0, limit) : rows;
   const head = `<thead><tr>${cols.map((c) => `<th class="${c.cls || ""}">${c.label}</th>`).join("")}</tr></thead>`;
-  const body = shown.map((r) => `<tr${act ? ` class="click" data-act="${act}" data-id="${esc(r.id)}"` : ""}>${cols.map((c) => `<td class="${c.cls || ""}" data-l="${esc(stripTags(c.label))}">${c.get(r)}</td>`).join("")}</tr>`).join("");
-  const tf = foot ? `<tfoot><tr>${cols.map((c, i) => `<td class="${c.cls || ""}" data-l="${esc(stripTags(c.label))}">${foot[i] == null ? "" : foot[i]}</td>`).join("")}</tr></tfoot>` : "";
+  const td = (c, html) => `<td class="${c.cls || ""}${blank(html) ? " is-empty" : ""}" data-l="${esc(stripTags(c.label))}">${html}</td>`;
+  const body = shown.map((r) => `<tr${act ? ` class="click" data-act="${act}" data-id="${esc(r.id)}"` : ""}>${cols.map((c) => td(c, c.get(r))).join("")}</tr>`).join("");
+  const tf = foot ? `<tfoot><tr>${cols.map((c, i) => td(c, foot[i] == null ? "" : String(foot[i]))).join("")}</tr></tfoot>` : "";
   const more = limit && rows.length > limit ? `<div class="more"><button class="btn btn-ghost btn-sm" data-act="${moreAct}">${t("showMore")} (${num(rows.length - limit)})</button></div>` : "";
   return `<div class="tbl-wrap"><table class="tbl ${cls}">${head}<tbody>${body}</tbody>${tf}</table></div>${more}`;
 }
 const stripTags = (s) => String(s).replace(/<[^>]+>/g, "");
+// a cell with no text and no picture or control: phone cards leave it out
+const blank = (h) => !String(h).replace(/<[^>]+>/g, "").trim() && !/<(img|svg|button|input|select|a)\b/i.test(String(h));
 
 // ---------- toasts ----------
 export function toast(msg, tone = "good") {
@@ -417,7 +424,7 @@ export function openForm({ title, fields, value = {}, onSubmit, onDelete, saveNe
   const submit = async (again) => {
     if (busy) return;
     const { vals, errs } = readFields(form, fields);
-    if (errs.length) { toast(t("checkFields") + ": " + errs.join("، "), "bad"); return; }
+    if (errs.length) { toast(t("checkFields") + ": " + errs.join(lang() === "en" ? ", " : "، "), "bad"); return; }
     busy = true;
     $$(".modal-f .btn", m.el).forEach((b) => (b.disabled = true));
     try {
@@ -445,8 +452,19 @@ export function openForm({ title, fields, value = {}, onSubmit, onDelete, saveNe
 
 // ---------- filter bar ----------
 // items: {type:"search"|"select"|"date", k, label, opts, v, ph}
+// On phones only the search box shows; the other filters fold behind a "Filters" button.
+const fltOpen = new Set();
+const fltKey = () => location.hash.split("?")[0] || "#/";
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-flt-toggle]");
+  if (!b) return;
+  const f = b.closest(".filters"), k = fltKey();
+  const on = f.classList.toggle("open");
+  b.setAttribute("aria-expanded", on);
+  on ? fltOpen.add(k) : fltOpen.delete(k);
+});
 export function filters(items, extra = "") {
-  return `<div class="filters">${items.map((f) => {
+  const one = (f) => {
     if (f.type === "search") return `<div class="flt flt-search">${icon("search")}<input type="search" data-f="${f.k}" value="${esc(f.v || "")}" placeholder="${esc(f.ph || t("search"))}" id="flt_${f.k}"></div>`;
     if (f.type === "select") {
       const opts = typeof f.opts === "function" ? f.opts() : f.opts;
@@ -454,7 +472,13 @@ export function filters(items, extra = "") {
     }
     if (f.type === "date") return `<label class="flt flt-date"><span>${f.label}</span><input data-f="${f.k}" data-ftype="date" id="flt_${f.k}" value="${esc(fmtDate(f.v))}" placeholder="dd/mm/yyyy" inputmode="numeric" dir="ltr" maxlength="10"></label>`;
     return "";
-  }).join("")}${extra}</div>`;
+  };
+  const search = items.filter((f) => f.type === "search"), rest = items.filter((f) => f.type !== "search");
+  // fold only when there is a lot to fold: a search box plus two or more filters, or four or more filters
+  if (!(search.length && rest.length >= 2) && rest.length < 4) return `<div class="filters">${items.map(one).join("")}${extra}</div>`;
+  const n = rest.filter((f) => f.v).length, open = fltOpen.has(fltKey());
+  const toggle = `<button type="button" class="btn flt-toggle${n ? " on" : ""}" data-flt-toggle aria-expanded="${open}">${icon("filter")}<span>${t("filtersBtn")}</span>${n ? `<em>${n}</em>` : ""}</button>`;
+  return `<div class="filters${open ? " open" : ""}">${search.map(one).join("")}${toggle}<div class="flt-more">${rest.map(one).join("")}${extra}</div></div>`;
 }
 export function periodOpts() {
   return [["today", t("today")], ["week", t("last7")], ["month", t("thisMonth")], ["lastmonth", t("lastMonth")], ["quarter", t("last3m")], ["year", t("thisYear")], ["custom", t("customRange")]];

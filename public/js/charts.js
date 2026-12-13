@@ -7,42 +7,31 @@ const nice = (max) => {
   const f = max / p;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 };
-const bar = (x, y, w, h, r) => {
-  if (h <= 0) return "";
-  r = Math.min(r, w / 2, h);
-  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
-};
-
 export function legend(series) {
   return `<div class="legend">${series.map((s) => `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")}</div>`;
 }
 
-// Grouped columns. series: [{name, color: "--series-1", values: [..]}], labels: [..]
+// Grouped columns, drawn in HTML so text stays sharp at any width.
+// series: [{name, color: "--series-1", values: [..]}], labels: [..]
 export function columns({ labels, series, height = 220, fmt = (v) => compact(v), tipFmt = (v) => num(v), tipLabels }) {
-  const W = 640, H = height, L = 46, R = 8, T = 10, B = 26;
   const max = nice(Math.max(1, ...series.flatMap((s) => s.values)));
-  const n = labels.length, gw = (W - L - R) / Math.max(1, n);
-  const k = series.length, gap = 2;
-  const bw = Math.max(3, Math.min(28, (gw * 0.62 - gap * (k - 1)) / k));
-  const y = (v) => T + (H - T - B) * (1 - v / max);
-  let g = "";
-  for (let i = 0; i <= 4; i++) {
-    const v = (max / 4) * i, yy = y(v);
-    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" class="grid${i === 0 ? " base" : ""}"/><text x="${L - 6}" y="${yy + 4}" class="ax" text-anchor="end">${esc(fmt(v))}</text>`;
-  }
-  const every = Math.ceil(n / 12);
-  labels.forEach((lab, i) => {
-    const cx = L + gw * i + gw / 2;
-    if (i % every === 0) g += `<text x="${cx}" y="${H - 8}" class="ax" text-anchor="middle">${esc(lab)}</text>`;
-    const x0 = cx - (bw * k + gap * (k - 1)) / 2;
+  const n = labels.length, every = Math.ceil(n / 12);
+  const ticks = [0, 1, 2, 3, 4].map((i) => (max / 4) * i);
+  const grid = ticks.map((v, i) => `<i class="cc-grid${i === 0 ? " base" : ""}" style="bottom:${i * 25}%"></i>`).join("");
+  const yl = ticks.map((v, i) => `<span style="bottom:${i * 25}%">${esc(fmt(v))}</span>`).join("");
+  const cols = labels.map((lab, i) => {
     const tip = (tipLabels ? tipLabels[i] : lab) + "\n" + series.map((s) => s.name + ": " + tipFmt(s.values[i])).join("\n");
-    g += `<rect x="${L + gw * i}" y="${T}" width="${gw}" height="${H - T - B}" class="hit" data-tip="${esc(tip)}"/>`;
-    series.forEach((s, j) => {
-      const v = s.values[i] || 0, top = y(v);
-      g += `<path d="${bar(x0 + j * (bw + gap), top, bw, y(0) - top, 4)}" style="fill:var(${s.color})" pointer-events="none"/>`;
-    });
-  });
-  return `<div class="chart" dir="ltr"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">${g}</svg></div>`;
+    const bars = series.map((s) => {
+      const v = Math.max(0, s.values[i] || 0);
+      return `<b style="height:${v > 0 ? Math.max(0.8, (v / max) * 100) : 0}%;background:var(${s.color})"></b>`;
+    }).join("");
+    return `<div class="cc-col" data-tip="${esc(tip)}"><div class="cc-bars">${bars}</div></div>`;
+  }).join("");
+  const xl = labels.map((lab, i) => `<span>${i % every === 0 ? esc(lab) : ""}</span>`).join("");
+  return `<div class="cchart" dir="ltr" style="--ch:${height - 30}px;--n:${n};--k:${series.length}">
+    <div class="cc-y">${yl}</div>
+    <div class="cc-plot">${grid}<div class="cc-cols">${cols}</div></div>
+    <div class="cc-x">${xl}</div></div>`;
 }
 
 // Horizontal bars (HTML) for one series: rows [{label, value, sub, ic}]
@@ -50,8 +39,16 @@ export function hbars(rows, { fmt = (v) => num(v), color = "--series-1", total }
   if (!rows.length) return "";
   const max = Math.max(...rows.map((r) => r.value), 1);
   const tot = total || rows.reduce((s, r) => s + r.value, 0) || 1;
-  return `<div class="hbars">${rows.map((r) => `<div class="hbar" data-tip="${esc(r.label + ": " + fmt(r.value) + " (" + Math.round((r.value / tot) * 100) + "%)")}">
-    <div class="hbar-l">${r.ic || ""}<span>${esc(r.label)}</span></div>
-    <div class="hbar-t"><i style="width:${Math.max(1, (r.value / max) * 100)}%;background:var(${color})"></i></div>
-    <div class="hbar-v">${fmt(r.value)}<small>${Math.round((r.value / tot) * 100)}%</small></div></div>`).join("")}</div>`;
+  return `<div class="hbars">${rows.map((r) => {
+    const p = Math.round((r.value / tot) * 100);
+    return `<div class="hbar" data-tip="${esc(r.label + ": " + fmt(r.value) + " (" + p + "%)")}">
+    <div class="hbar-h"><div class="hbar-l">${r.ic || ""}<span>${esc(r.label)}</span></div><div class="hbar-v">${fmt(r.value)}<small>${p}%</small></div></div>
+    <div class="hbar-t"><i style="width:${Math.max(1, (r.value / max) * 100)}%;background:var(${color})"></i></div></div>`;
+  }).join("")}</div>`;
+}
+
+// Tiny trend columns for a summary card: the last value is the strongest.
+export function spark(values, color = "--series-1") {
+  const max = Math.max(1, ...values.map((v) => Math.max(0, v || 0)));
+  return `<div class="spark" aria-hidden="true"><div dir="ltr">${values.map((v, i) => `<i style="height:${Math.max(6, (Math.max(0, v || 0) / max) * 100)}%;background:var(${color});opacity:${i === values.length - 1 ? 1 : 0.35}"></i>`).join("")}</div></div>`;
 }

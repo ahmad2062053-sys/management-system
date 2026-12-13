@@ -49,7 +49,7 @@ export function compact(n, cur = "IQD") {
   return cur === "USD" ? "$" + txt : txt;
 }
 // Tonnes with 3 decimals, comma as the decimal mark (as written on the wasl)
-export const tonnes = (n) => fixed(n, 3).replace(/,/g, " ").replace(".", ",");
+export const tonnes = (n) => (Number(n) ? fixed(n, 3).replace(/,/g, " ").replace(".", ",") : "0");
 export const qty = (n, unit) => (unit === "tonne" ? tonnes(n) : num(n, 2));
 
 // ---------- dates (stored as YYYY-MM-DD, shown as dd/mm/yyyy) ----------

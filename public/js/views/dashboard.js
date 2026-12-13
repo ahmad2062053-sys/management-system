@@ -4,9 +4,11 @@ import * as store from "../store.js";
 import * as C from "../calc.js";
 import * as L from "../lists.js";
 import { kpi, card, seg, progress, empty, icon, badge, btn } from "../ui.js";
-import { columns, hbars, legend } from "../charts.js";
+import { columns, hbars, legend, spark } from "../charts.js";
 import { esc, money, compact, num, pct, fmtDate, todayISO, periodRange, lastMonths, monthLabel, sum, tonnes, diffDays } from "../util.js";
 import { projStatus } from "../parts.js";
+
+const greet = () => { const h = new Date().getHours(); return h >= 4 && h < 12 ? "goodMorning" : h >= 12 && h < 17 ? "goodAfternoon" : "goodEvening"; };
 
 const PERIODS = () => [["month", t("thisMonth")], ["lastmonth", t("lastMonth")], ["year", t("thisYear")], ["all", t("allTime")]];
 
@@ -93,13 +95,13 @@ export default {
 
     return `
     <div class="page-h">
-      <div><h1>${t("welcome")}${st.company ? " · " + esc(st.company) : ""}</h1><div class="page-sub">${t("todayIs")} <span dir="ltr">${fmtDate(today)}</span> · ${t("nActiveProjects", { n: active.length })}</div></div>
+      <div><h1 class="hello"><span>${t(greet())}</span>${st.company ? `<b>${esc(st.company)}</b>` : ""}</h1><div class="page-sub">${t("todayIs")} <span dir="ltr">${fmtDate(today)}</span> · ${t("nActiveProjects", { n: active.length })}</div></div>
       <div class="page-a">${seg(PERIODS(), period, "period")}</div>
     </div>
     <div class="grid g-kpi">
       ${kpi({ label: t("activeProjects"), value: num(active.length), sub: t("contractValue") + ": " + compact(contractActive), ic: "road", tone: "brand", href: "#/projects" })}
-      ${kpi({ label: t("workDone"), value: compact(earned), sub: t("workDoneSub"), ic: "up", tone: "info", tip: money(earned) })}
-      ${kpi({ label: t("totalCosts"), value: compact(costs.total), sub: t("costsSub"), ic: "receipt", tone: "warn", tip: money(costs.total) })}
+      ${kpi({ label: t("workDone"), value: compact(earned), sub: t("workDoneSub"), ic: "up", tone: "info", tip: money(earned) + "\n" + t("trend6m"), spark: spark(months.map((k) => em[k] || 0), "--series-1") })}
+      ${kpi({ label: t("totalCosts"), value: compact(costs.total), sub: t("costsSub"), ic: "receipt", tone: "warn", tip: money(costs.total) + "\n" + t("trend6m"), spark: spark(months.map((k) => cm[k] || 0), "--series-2") })}
       ${kpi({ label: t("profit"), value: `<span class="${profit < 0 ? "v-bad" : "v-good"}">${compact(profit)}</span>`, sub: earned > 0 ? t("margin") + " " + pct(profit / earned) : t("noWorkYet"), ic: profit < 0 ? "downTrend" : "up", tone: profit < 0 ? "bad" : "good", tip: money(profit) })}
       ${kpi({ label: t("receivable"), value: compact(receivable), sub: t("receivedInPeriod") + ": " + compact(received), ic: "inbox", tone: "info", tip: money(receivable), href: "#/invoices/accounts" })}
       ${kpi({ label: t("weOwe"), value: compact(owed), sub: t("weOweSub"), ic: "wallet", tone: owed > 0 ? "warn" : "good", tip: money(owed), href: "#/reports" })}

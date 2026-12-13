@@ -2,7 +2,7 @@
 import { t, setLang, lang, applyLang, LANGS } from "./i18n.js";
 import * as store from "./store.js";
 import * as C from "./calc.js";
-import { icon, initTooltips, viewPhoto, modal, popover, closePop, avatar } from "./ui.js";
+import { icon, initTooltips, viewPhoto, modal, popover, closePop, avatar, setPageIcon } from "./ui.js";
 import { $, $$, debounce, parseDate, esc, nd, fmtDate, maskDate, fmtWhen } from "./util.js";
 import * as P from "./parts.js";
 import { closeReport } from "./print.js";
@@ -37,6 +37,7 @@ const NAV = [
 ];
 // [route, icon, href, short label for the phone tab bar]
 const TABBAR = [["dashboard", "dashboard", "#/"], ["projects", "road", "#/projects"], ["loads", "truck", "#/loads"], ["staff", "users", "#/staff", "staffTab"]];
+const NAV_IC = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([k, ic]) => [k, ic])));
 const QUICK = [
   ["truck", "addLoad", () => P.loadForm()], ["daily", "addDaily", () => P.dailyForm()], ["receipt", "addExpense", () => P.expenseForm()],
   ["wallet", "payDriver", () => P.driverPayForm()], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
@@ -138,6 +139,7 @@ function render() {
   let sel = null;
   try { sel = fid ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) {}
   let html;
+  setPageIcon(NAV_IC[navKey]);
   if (v.admin && !store.isAdmin()) html = `<div class="callout">${icon("lock")}<div>${t("adminOnlyPage")}</div></div>`;
   else {
     try { html = v.render(ctx); }
@@ -181,6 +183,10 @@ function onRoute() {
   closeReport();
   render();
   window.scrollTo(0, 0);
+  // a short fade-in when moving to another page (not on live updates)
+  const vw = $("#view");
+  vw.classList.remove("enter"); void vw.offsetWidth; vw.classList.add("enter");
+  clearTimeout(onRoute.t); onRoute.t = setTimeout(() => vw.classList.remove("enter"), 450);
 }
 
 // ---------- alerts bell ----------
