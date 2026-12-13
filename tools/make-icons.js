@@ -69,7 +69,8 @@ const DEVICES = [
     '<meta name="apple-mobile-web-app-capable" content="yes">',
     '<meta name="mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-title" content="Road Costing">',
-    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+    // solid status bar: on iOS 26 anything drawn under a see-through status bar is blurred
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black">',
     '<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">',
     '<link rel="manifest" href="/manifest.webmanifest">',
     '<link rel="icon" href="/icon.svg" type="image/svg+xml">',
