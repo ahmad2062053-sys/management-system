@@ -87,9 +87,23 @@ export function parseDate(s) {
 export function addDays(s, n) { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return iso(d); }
 export function diffDays(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 864e5); }
 export const monthKey = (s) => (s || "").slice(0, 7);
-export function monthLabel(key) {
+// monthLabel("2026-03") -> short name for chart axes; monthLabel(k, true) -> full name and year for tables and print
+export function monthLabel(key, full) {
   const [y, m] = key.split("-").map(Number);
-  return t("m" + m) + " " + String(y).slice(2);
+  return full ? t("mf" + m) + " " + y : t("m" + m) + " " + String(y).slice(2);
+}
+// a moment in time, said the way people say it: "5 min ago", "yesterday 14:05", "03/02/2026 09:30"
+export const hhmm = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes());
+export function fmtWhen(ms) {
+  if (!ms) return "";
+  const d = new Date(ms), now = Date.now(), s = Math.round((now - ms) / 1000);
+  const ltr = (x) => `<span dir="ltr">${x}</span>`;
+  if (s < 50) return t("justNow");
+  if (s < 3600) return t("minAgo", { n: Math.max(1, Math.round(s / 60)) });
+  const today = todayISO(), day = iso(d);
+  if (day === today) return t("todayAt", { t: ltr(hhmm(d)) });
+  if (day === addDays(today, -1)) return t("yesterdayAt", { t: ltr(hhmm(d)) });
+  return ltr(fmtDate(day) + " " + hhmm(d));
 }
 export function lastMonths(n) {
   const out = [], d = new Date();

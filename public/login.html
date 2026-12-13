@@ -3,77 +3,188 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b1f26">
-<title>Login · Road Costing</title>
+<meta name="theme-color" content="#15181e">
+<meta name="robots" content="noindex">
+<title>Sign in · Road Costing</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<script>try{var t=localStorage.getItem("rc.theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;var l=localStorage.getItem("rc.lang")||"ku";document.documentElement.dir=l==="en"?"ltr":"rtl";document.documentElement.lang=l==="ku"?"ckb":l;}catch(e){}</script>
 <style>
-:root{--bg:#f3f4f6;--card:#fff;--ink:#14171c;--mut:#6b7280;--line:#d2d7df;--brand:#f5b400;--asph:#1b1f26;--bad:#b42324}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#161a1f;--ink:#eef0f3;--mut:#8b929e;--line:#343b46;--bad:#ff8585}}
+:root{--bg:#f4f5f7;--card:#fff;--ink:#101318;--ink2:#3f4653;--mut:#697180;--line:#d0d5dd;--line1:#e4e7ec;--brand:#f5b400;--brand2:#e3a500;--asph:#15181e;--bad:#b42324;--badbg:#fde9e9;--warn:#8a5a00;--warnbg:#fff3d1;
+ --font:"RC Sans",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;--lh:1.5;color-scheme:light}
+:root[dir=rtl]{--lh:1.7}
+:root[data-theme=dark]{--bg:#0d0f12;--card:#15181d;--ink:#eef0f3;--ink2:#bcc2cc;--mut:#8d94a0;--line:#343a45;--line1:#252a32;--bad:#ff8585;--badbg:#3a1617;--warn:#ffcb52;--warnbg:#342a0c;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic",Inter,system-ui,sans-serif}
-html[dir=ltr] body{font-family:Inter,"Noto Sans Arabic",system-ui,sans-serif}
-.hero{background:var(--asph);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:48px;position:relative;overflow:hidden}
-.hero::after{content:"";position:absolute;inset-inline-end:-60px;top:0;bottom:0;width:120px;background:repeating-linear-gradient(180deg,var(--brand) 0 60px,transparent 60px 110px);opacity:.9;transform:skewX(-8deg)}
-.logo{display:flex;align-items:center;gap:14px;font-weight:800;font-size:18px}
-.logo img{width:48px;height:48px}
-.hero h1{font-size:34px;line-height:1.25;margin:0 0 12px;max-width:460px}
-.hero p{color:#b9bfca;margin:0;max-width:440px;line-height:1.7}
-.feat{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;max-width:460px}
-.feat span{border:1px solid #343b46;border-radius:99px;padding:5px 12px;font-size:13px;color:#dfe3ea}
-.side{display:grid;place-items:center;padding:24px}
-form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:32px;width:min(400px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 50px rgba(16,24,40,.12)}
-h2{margin:0;font-size:22px}
-.sub{margin:0;color:var(--mut);font-size:14px}
-label{font-size:13px;font-weight:600;color:var(--mut)}
-input{font:inherit;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;font-size:16px;width:100%}
-input:focus{outline:none;border-color:#e0a400;box-shadow:0 0 0 3px rgba(245,180,0,.3)}
-button{font:inherit;height:48px;border:0;border-radius:12px;background:var(--brand);color:#1b1f26;font-weight:800;font-size:16px;cursor:pointer}
-button:hover{background:#e0a400}
-button:disabled{opacity:.6}
-.e{color:var(--bad);font-size:14px;min-height:20px}
-.view{color:var(--mut);font-size:14px;text-align:center;text-decoration:none}
-.langs{display:flex;gap:6px;justify-content:center}
-.langs a{font-size:13px;color:var(--mut);text-decoration:none;padding:4px 10px;border-radius:8px;cursor:pointer}
-.langs a.on{background:var(--bg);color:var(--ink);font-weight:700}
-@media(max-width:860px){body{grid-template-columns:1fr}.hero{padding:28px 24px;min-height:auto}.hero h1{font-size:24px}.hero p,.feat{display:none}.hero::after{width:60px}.side{align-items:start;padding:20px 16px}}
+html,body{margin:0;min-height:100%}
+body{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);background:var(--bg);color:var(--ink);font:15px/var(--lh) var(--font);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.ic{width:18px;height:18px;flex:none}
+/* brand panel */
+.hero{background:var(--asph);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:44px 52px;position:relative;overflow:hidden;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 500px at 0% 0%,rgba(245,180,0,.10),transparent 60%),radial-gradient(700px 500px at 100% 100%,rgba(255,255,255,.05),transparent 60%);z-index:-1}
+.road{position:absolute;inset-inline-end:-90px;bottom:-10px;width:min(46%,380px);height:auto;z-index:-1;opacity:.9}
+[dir=rtl] .road{transform:scaleX(-1)}
+.logo{display:flex;align-items:center;gap:14px}
+.mark{width:46px;height:46px;border-radius:13px;background:var(--brand);display:grid;place-items:center;color:var(--asph);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 6px 18px rgba(245,180,0,.2)}
+.mark .ic{width:24px;height:24px;stroke-width:2.4}
+.logo b{display:block;font-size:17px;font-weight:750;line-height:1.3}
+.logo span{font-size:13px;color:#a9b0bc}
+.pitch{max-width:470px}
+.pitch h1{font-size:clamp(28px,3.2vw,38px);line-height:1.25;margin:0 0 14px;font-weight:780}
+:root[dir=ltr] .pitch h1{letter-spacing:-.025em}
+.pitch h1 em{font-style:normal;color:var(--brand)}
+.pitch p{color:#b4bac6;margin:0;line-height:1.75;font-size:15.5px}
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:26px 0 0;padding:0;list-style:none;max-width:470px}
+.feat li{display:flex;align-items:center;gap:10px;color:#dfe3ea;font-size:14px}
+.feat .ic{width:16px;height:16px;color:var(--brand);stroke-width:2.6}
+.hero-f{display:flex;align-items:center;gap:8px;color:#8d94a0;font-size:13px}
+.hero-f .ic{width:15px;height:15px}
+/* form side */
+.side{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;gap:18px}
+.langs{display:inline-flex;background:var(--line1);border-radius:10px;padding:3px;gap:2px;align-self:center}
+.langs button{border:0;background:transparent;font:600 13px/1 var(--font);color:var(--mut);padding:8px 13px;border-radius:8px;cursor:pointer}
+.langs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.langs button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(245,180,0,.4)}
+form{background:var(--card);border:1px solid var(--line1);border-radius:18px;padding:32px;width:min(420px,100%);display:flex;flex-direction:column;gap:16px;box-shadow:0 24px 60px rgba(16,24,40,.10),0 2px 6px rgba(16,24,40,.05)}
+:root[data-theme=dark] form{box-shadow:0 24px 60px rgba(0,0,0,.5)}
+h2{margin:0;font-size:24px;font-weight:760;line-height:1.3}
+:root[dir=ltr] h2{letter-spacing:-.02em}
+.sub{margin:-8px 0 4px;color:var(--mut);font-size:14.5px}
+.fld{display:flex;flex-direction:column;gap:7px}
+label{font-size:13.5px;font-weight:600;color:var(--ink2)}
+.inw{position:relative;display:flex}
+.inw>.ic{position:absolute;left:14px;top:50%;margin-top:-9px;color:var(--mut);pointer-events:none}
+input[type=text],input[type=password]{font:inherit;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 46px 0 44px;font-size:16px;width:100%;transition:border-color .15s,box-shadow .15s;direction:ltr;text-align:left}
+input::placeholder{color:var(--mut);opacity:.75}
+input:hover{border-color:#b9c0cb}
+input:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(245,180,0,.3)}
+.eye{position:absolute;right:6px;top:50%;margin-top:-19px;width:38px;height:38px;border:0;border-radius:9px;background:transparent;color:var(--mut);cursor:pointer;display:grid;place-items:center}
+.eye:hover{background:var(--line1);color:var(--ink)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.chk{display:inline-flex;align-items:center;gap:9px;font-size:14px;color:var(--ink2);cursor:pointer;font-weight:500}
+.chk input{width:18px;height:18px;accent-color:var(--brand2);margin:0}
+.go{font:inherit;height:50px;border:0;border-radius:12px;background:var(--brand);color:#15181e;font-weight:750;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.08);transition:background .15s,transform .05s}
+.go:hover{background:var(--brand2)}
+.go:active{transform:translateY(1px)}
+.go:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(245,180,0,.45)}
+.go:disabled{opacity:.7;cursor:default}
+.go .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(0,0,0,.2);border-top-color:#15181e;animation:sp .8s linear infinite;display:none}
+.go.busy .spin{display:block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.msg{display:none;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.6}
+.msg.on{display:flex}
+.msg .ic{margin-top:3px}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+.msg b{display:block}
+.msg code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:rgba(0,0,0,.06);padding:1px 5px;border-radius:5px;direction:ltr;unicode-bidi:isolate}
+.help{color:var(--mut);font-size:13.5px;text-align:center;margin:0}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:900px){
+ body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ .hero{padding:20px 20px 22px;gap:0}
+ .pitch,.feat,.hero-f{display:none}
+ .road{width:200px;bottom:-60px;opacity:.6}
+ .side{justify-content:flex-start;padding:22px 16px 40px}
+ form{padding:24px 20px;border-radius:16px}
+}
 </style>
 </head>
 <body>
-<section class="hero">
-  <div class="logo"><img src="/icon.svg" alt=""><span id="t_app">Road Costing</span></div>
-  <div><h1 id="t_h">—</h1><p id="t_p">—</p><div class="feat" id="t_f"></div></div>
-  <div style="color:#8b929e;font-size:13px">© <span id="yr"></span></div>
+<section class="hero" aria-hidden="false">
+  <div class="logo"><div class="mark"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22 9 2"/><path d="M20 22 15 2"/><path d="M12 3v3"/><path d="M12 10v3"/><path d="M12 17v3"/></svg></div><div><b id="t_co">—</b><span id="t_app">—</span></div></div>
+  <div class="pitch">
+    <h1 id="t_h">—</h1>
+    <p id="t_p">—</p>
+    <ul class="feat" id="t_f"></ul>
+  </div>
+  <div class="hero-f"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span id="t_priv">—</span></div>
+  <svg class="road" viewBox="0 0 400 520" aria-hidden="true">
+    <defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2f38" stop-opacity="0"/><stop offset=".35" stop-color="#2a2f38"/><stop offset="1" stop-color="#232831"/></linearGradient></defs>
+    <path d="M178 40 222 40 400 520 0 520Z" fill="url(#rg)"/>
+    <path d="M178 40 0 520M222 40 400 520" stroke="#fff" stroke-opacity=".22" stroke-width="3"/>
+    <path d="M200 70V520" stroke="#f5b400" stroke-width="7" stroke-dasharray="34 26" stroke-opacity=".9"/>
+  </svg>
 </section>
-<section class="side">
-  <form id="f">
-    <div class="langs" id="langs"></div>
-    <h2 id="t_login">—</h2>
+<main class="side">
+  <div class="langs" id="langs" role="group" aria-label="Language"></div>
+  <form id="f" novalidate>
+    <div><h2 id="t_login">—</h2></div>
     <p class="sub" id="t_sub">—</p>
-    <label for="pw" id="t_pw">—</label>
-    <input id="pw" type="password" autocomplete="current-password" autofocus dir="ltr">
-    <button id="go">—</button>
-    <div class="e" id="e"></div>
-    <a class="view" href="/" id="t_view">—</a>
+    <div class="msg warn" id="setup" role="status"></div>
+    <div class="fld">
+      <label for="un" id="t_un">—</label>
+      <div class="inw"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <input id="un" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+    </div>
+    <div class="fld">
+      <label for="pw" id="t_pw">—</label>
+      <div class="inw"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" class="eye" id="eye"></button></div>
+    </div>
+    <div class="row"><label class="chk"><input type="checkbox" id="rm" checked><span id="t_rm">—</span></label></div>
+    <div class="msg bad" id="err" role="alert"></div>
+    <button class="go" id="go" type="submit"><span class="spin"></span><span id="t_go">—</span></button>
+    <p class="help" id="t_forgot">—</p>
   </form>
-</section>
+</main>
 <script>
 var T={
- ku:{app:"کارگەی جادە",h:"سیستەمی تێچووی ڕێگاوبان بۆ بەڵێندەران",p:"پڕۆژە، بار، کارمەند، ئامێر، خەرجی و مستەخلەسەکانت لە یەک شوێن — زیندوو لەسەر مۆبایل و لاپتۆپ.",f:["پڕۆژە و BOQ","بارەکانی ئۆتۆمبێل","کرێی کارمەندان","ئامێر و سووتەمەنی","مستەخلەس","ڕاپۆرتی قازانج"],login:"چوونەژوورەوە",sub:"وشەی نهێنی بنووسە",pw:"وشەی نهێنی",go:"چوونەژوورەوە",bad:"وشەی نهێنی هەڵەیە",many:"هەوڵی زۆر درا، ١٥ خولەک چاوەڕێ بکە",view:"← بینین بەبێ چوونەژوورەوە"},
- ar:{app:"كارگەی جادە",h:"نظام كلفة الطرق للمقاولين",p:"المشاريع والحمولات والعمال والآليات والمصاريف والمستخلصات في مكان واحد — مباشر على الهاتف والحاسوب.",f:["المشاريع وجدول الكميات","حمولات السيارات","أجور العمال","الآليات والوقود","المستخلصات","تقارير الأرباح"],login:"تسجيل الدخول",sub:"أدخل كلمة المرور",pw:"كلمة المرور",go:"دخول",bad:"كلمة المرور غير صحيحة",many:"محاولات كثيرة، انتظر ١٥ دقيقة",view:"← العرض بدون تسجيل دخول"},
- en:{app:"Road Costing",h:"Road construction costing for contractors",p:"Projects, truck loads, staff, equipment, expenses and payment certificates in one place — live on phone and laptop.",f:["Projects & BOQ","Truck loads","Staff payroll","Equipment & fuel","Payment certificates","Profit reports"],login:"Sign in",sub:"Enter your password",pw:"Password",go:"Sign in",bad:"Wrong password",many:"Too many attempts, wait 15 minutes",view:"View without signing in →"}};
-var L="ku";try{L=localStorage.getItem("rc.lang")||"ku"}catch(e){}if(!T[L])L="ku";
-function paint(){var x=T[L];document.documentElement.dir=L==="en"?"ltr":"rtl";document.documentElement.lang=L==="ku"?"ckb":L;
- ["app","h","p","login","sub","pw","view"].forEach(function(k){document.getElementById("t_"+k).textContent=x[k]});
- document.getElementById("go").textContent=x.go;document.getElementById("t_f").innerHTML=x.f.map(function(s){return"<span>"+s+"</span>"}).join("");
- document.getElementById("langs").innerHTML=[["ku","کوردی"],["ar","العربية"],["en","English"]].map(function(l){return'<a data-l="'+l[0]+'" class="'+(l[0]===L?"on":"")+'">'+l[1]+"</a>"}).join("");
- document.title=x.login+" · "+x.app}
-paint();document.getElementById("yr").textContent=new Date().getFullYear();
-document.getElementById("langs").onclick=function(e){var a=e.target.closest("[data-l]");if(!a)return;L=a.dataset.l;try{localStorage.setItem("rc.lang",L)}catch(x){}paint()};
-fetch("/api/me").then(function(r){return r.ok?r.json():null}).then(function(m){if(m&&!m.viewNeedsLogin)return;document.getElementById("t_view").style.display=m?"":"none"}).catch(function(){});
-document.getElementById("f").onsubmit=async function(ev){ev.preventDefault();var b=document.getElementById("go");b.disabled=true;
- try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("pw").value})});
- if(r.ok){location.href="/";return}document.getElementById("e").textContent=r.status===429?T[L].many:T[L].bad}catch(e){document.getElementById("e").textContent=String(e)}b.disabled=false};
+ ku:{app:"کارگەی جادە",tag:"سیستەمی تێچووی ڕێگاوبان",h:"تێچووی پڕۆژەکانی ڕێگاوبان، <em>ڕوون و زیندوو</em>",p:"پڕۆژە، بار، کارمەند، ئامێر، خەرجی و مستەخلەس لە یەک شوێن — لەسەر مۆبایل و کۆمپیوتەر، بۆ هەموو تیمەکەت.",
+  f:["پڕۆژە و جەدوەلی بڕەکان (BOQ)","بارەکانی بارهەڵگر","کرێ و ئامادەبوونی کارمەندان","ئامێر و سووتەمەنی","مستەخلەس و وەرگرتنی پارە","ڕاپۆرتی قازانج و زیان"],
+  priv:"داتاکانت تایبەتن — تەنها ئەو کەسانەی چوونەتە ژوورەوە دەیبینن.",login:"چوونەژوورەوە",sub:"بەخێربێیتەوە. بۆ بەردەوامبوون بچۆ ژوورەوە.",un:"ناوی بەکارهێنەر",pw:"وشەی نهێنی",rm:"لەسەر ئەم ئامێرە بمێنەرەوە",go:"چوونەژوورەوە",
+  show:"پیشاندانی وشەی نهێنی",hide:"شاردنەوەی وشەی نهێنی",empty:"ناوی بەکارهێنەر و وشەی نهێنی بنووسە.",bad:"ناوی بەکارهێنەر یان وشەی نهێنی هەڵەیە.",many:"هەوڵی زۆر درا. ١٥ خولەک چاوەڕێ بکە و دووبارە هەوڵ بدەرەوە.",net:"پەیوەندی بە سێرڤەرەوە نییە. ئینتەرنێتەکەت بپشکنە و دووبارە هەوڵ بدەرەوە.",
+  forgot:"وشەی نهێنیت لەبیرچووە؟ داوا لە بەڕێوەبەری سیستەم بکە.",setupT:"سیستەمەکە هێشتا ئامادە نەکراوە",setupX:"خاوەنی سیستەم دەبێت لە Railway ← Variables گۆڕاوی <code>ADMIN_PASSWORD</code> دابنێت، پاشان بە ناوی بەکارهێنەری <code>admin</code> بچێتە ژوورەوە."},
+ ar:{app:"كلفة الطرق",tag:"نظام كلفة مشاريع الطرق",h:"كلفة مشاريع الطرق، <em>واضحة ومباشرة</em>",p:"المشاريع والحمولات والعمال والآليات والمصاريف والمستخلصات في مكان واحد — على الهاتف والحاسوب، لكل فريقك.",
+  f:["المشاريع وجدول الكميات (BOQ)","حمولات الشاحنات","أجور العمال والحضور","الآليات والوقود","المستخلصات والمقبوضات","تقارير الربح والخسارة"],
+  priv:"بياناتك خاصة — لا يراها إلا من سجّل الدخول.",login:"تسجيل الدخول",sub:"مرحباً بعودتك. سجّل الدخول للمتابعة.",un:"اسم المستخدم",pw:"كلمة المرور",rm:"ابقَ مسجلاً على هذا الجهاز",go:"دخول",
+  show:"إظهار كلمة المرور",hide:"إخفاء كلمة المرور",empty:"أدخل اسم المستخدم وكلمة المرور.",bad:"اسم المستخدم أو كلمة المرور غير صحيحة.",many:"محاولات كثيرة. انتظر ١٥ دقيقة ثم حاول مجدداً.",net:"تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً.",
+  forgot:"نسيت كلمة المرور؟ اطلبها من مدير النظام.",setupT:"النظام غير مُهيّأ بعد",setupX:"على مالك النظام إضافة المتغير <code>ADMIN_PASSWORD</code> في Railway ← Variables، ثم تسجيل الدخول باسم المستخدم <code>admin</code>."},
+ en:{app:"Road Costing",tag:"Road construction costing",h:"Road project costs, <em>clear and live</em>",p:"Projects, truck loads, staff, equipment, expenses and payment certificates in one place — on phone and computer, for your whole team.",
+  f:["Projects & bill of quantities","Truck loads","Staff wages & attendance","Equipment & fuel","Certificates & receipts","Profit & loss reports"],
+  priv:"Your data is private — only signed-in people can see it.",login:"Sign in",sub:"Welcome back. Sign in to continue.",un:"Username",pw:"Password",rm:"Keep me signed in on this device",go:"Sign in",
+  show:"Show password",hide:"Hide password",empty:"Enter your username and password.",bad:"Wrong username or password.",many:"Too many attempts. Wait 15 minutes, then try again.",net:"Can't reach the server. Check your internet and try again.",
+  forgot:"Forgot your password? Ask your system administrator.",setupT:"The system isn't set up yet",setupX:"The owner must add <code>ADMIN_PASSWORD</code> in Railway → Variables, then sign in with the username <code>admin</code>."}};
+var EYE='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYEOFF='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M2 2l20 20"/></svg>';
+var CHECK='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+var ALERT='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+var L="ku",company="",ready=true,errKey="";
+try{L=localStorage.getItem("rc.lang")||"ku"}catch(e){}if(!T[L])L="ku";
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function paint(){var x=T[L],h=document.documentElement;h.dir=L==="en"?"ltr":"rtl";h.lang=L==="ku"?"ckb":L;
+ $("t_co").textContent=company||x.app;$("t_app").textContent=company?x.app:x.tag;
+ ["login","sub","un","pw","rm","go","forgot","priv","p"].forEach(function(k){$("t_"+k).textContent=x[k]});
+ $("t_h").innerHTML=x.h;
+ $("t_f").innerHTML=x.f.map(function(s){return"<li>"+CHECK+"<span>"+esc(s)+"</span></li>"}).join("");
+ $("langs").innerHTML=[["ku","کوردی"],["ar","العربية"],["en","English"]].map(function(l){return'<button type="button" data-l="'+l[0]+'" lang="'+(l[0]==="ku"?"ckb":l[0])+'" class="'+(l[0]===L?"on":"")+'" aria-pressed="'+(l[0]===L)+'">'+l[1]+"</button>"}).join("");
+ var shown=$("pw").type==="text";$("eye").innerHTML=shown?EYEOFF:EYE;$("eye").setAttribute("aria-label",shown?x.hide:x.show);$("eye").title=shown?x.hide:x.show;
+ $("setup").innerHTML=ready?"":ALERT+"<div><b>"+x.setupT+"</b>"+x.setupX+"</div>";$("setup").classList.toggle("on",!ready);
+ if(errKey)showErr(errKey);
+ document.title=x.login+" · "+(company||x.app)}
+function showErr(k){errKey=k;var e=$("err");if(!k){e.classList.remove("on");e.innerHTML="";return}e.innerHTML=ALERT+"<div>"+esc(T[L][k])+"</div>";e.classList.add("on")}
+paint();
+$("langs").onclick=function(e){var a=e.target.closest("[data-l]");if(!a)return;L=a.dataset.l;try{localStorage.setItem("rc.lang",L)}catch(x){}paint()};
+$("eye").onclick=function(){var p=$("pw");p.type=p.type==="password"?"text":"password";paint();p.focus()};
+try{var last=localStorage.getItem("rc.user");if(last)$("un").value=last}catch(e){}
+($("un").value?$("pw"):$("un")).focus();
+fetch("/api/status",{cache:"no-store"}).then(function(r){return r.json()}).then(function(s){if(s.signedIn){location.replace("/");return}company=s.company||"";ready=s.ready!==false;paint()}).catch(function(){});
+$("f").onsubmit=async function(ev){ev.preventDefault();var b=$("go"),u=$("un").value.trim(),p=$("pw").value;
+ if(!u||!p){showErr("empty");(u?$("pw"):$("un")).focus();return}
+ showErr("");b.disabled=true;b.classList.add("busy");
+ try{var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:u,password:p,remember:$("rm").checked})});
+  if(r.ok){try{localStorage.setItem("rc.user",u)}catch(x){}var to=location.hash&&location.hash.length>2?"/"+location.hash:"/";location.replace(to);return}
+  var j={};try{j=await r.json()}catch(x){}
+  if(j.error==="not-set-up"){ready=false;paint()}
+  showErr(r.status===429?"many":"bad");$("pw").select();
+  $("f").classList.remove("shake");void $("f").offsetWidth;$("f").classList.add("shake")}
+ catch(e){showErr("net")}
+ b.disabled=false;b.classList.remove("busy")};
 </script>
 </body>
 </html>

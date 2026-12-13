@@ -3,7 +3,7 @@ import { t } from "./i18n.js";
 import * as store from "./store.js";
 import * as C from "./calc.js";
 import * as L from "./lists.js";
-import { openForm, setField, badge, photo, icon } from "./ui.js";
+import { openForm, setField, badge, photo, icon, toast } from "./ui.js";
 import { esc, money, num, qty, fmtDate, todayISO, tonnes, sum } from "./util.js";
 
 const pv = (rows) => rows.map(([k, v, cls]) => `<div class="pv-row ${cls || ""}"><span>${k}</span><b>${v}</b></div>`).join("");
@@ -467,3 +467,19 @@ export const projStatus = (p, st) => {
   return badge(t("active"), "good");
 };
 export { photo };
+
+// Change your own password (accounts created in the Users page; the owner's password lives in Railway).
+export function passwordDialog() {
+  openForm({
+    title: t("changePassword"), editable: true, submitLabel: t("changePassword"), doneText: t("passwordChanged"),
+    fields: [
+      { k: "current", label: t("currentPassword"), type: "password", req: true, span: 2, auto: "current-password" },
+      { k: "next", label: t("newPassword"), type: "password", req: true, min: 6, span: 2, hint: t("passwordHint") },
+      { k: "again", label: t("repeatPassword"), type: "password", req: true, span: 2 },
+    ],
+    onSubmit: async (v) => {
+      if (v.next !== v.again) { toast(t("passwordsDiffer"), "bad"); return false; }
+      await store.call("POST", "/api/password", { current: v.current, next: v.next });
+    },
+  });
+}

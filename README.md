@@ -22,24 +22,38 @@ Kurdish (Sorani), Arabic and English · light and dark · phone and laptop · da
 | **Suppliers** | Credit purchases, payments and balances |
 | **Reports** | P&L by project, monthly summary, cost breakdown, materials delivered, driver balances, payroll, supplier balances, client receivables, equipment costs, everything we owe — print, PDF, Excel/CSV, WhatsApp text |
 | **Settings** | Company name & logo, signatures, USD rate, default retention/tax, overtime rules, backup download/restore |
+| **Users** (admin) | One account per person: administrator, editor (data entry) or viewer. Disable or delete accounts; disabled people are signed out at once |
+| **Activity log** (admin) | Who added, edited or deleted what, and when; every sign-in. Every record also shows “last edited by” |
+
+Also: search everything with **Ctrl K / ⌘ K** (pages, projects, certificates, drivers, staff, suppliers, machines, actions — Arabic-keyboard letters find Kurdish names), alerts bell, one-click language and theme switch, change your own password from the user menu.
 
 ## How it runs
 
 - `server.js` — plain Node.js (no npm packages). Serves the app, stores data, sends live updates to every open phone/laptop, gzip, login rate-limit, daily automatic backups (`DATA_DIR/backups`, last 30 kept).
-- `public/` — the app: `index.html`, `login.html`, `css/app.css`, `js/` (ES modules, no build step; `js/views/` has one file per module, `js/dict.js` has all translations).
+- `public/` — the app: `index.html`, `login.html`, `css/app.css`, `fonts/` (self-hosted Inter + Vazirmatn, OFL), `js/` (ES modules, no build step; `js/views/` has one file per module, `js/dict.js` has all translations).
 - `seed.json` — the data entered in the first version. Loaded **only on the very first start**, when there is no database yet.
-- Data is saved to `DATA_DIR/db.json` and photos to `DATA_DIR/blobs/`.
+- Data is saved to `DATA_DIR/db.json` and photos to `DATA_DIR/blobs/`. Accounts are in `DATA_DIR/users.json` (scrypt password hashes, never plain text), the activity log in `DATA_DIR/audit.log`, the cookie-signing key in `DATA_DIR/secret.key`.
 
-### Roles
-- **ADMIN_PASSWORD** → Ahmad: can add / edit / delete.
-- **VIEW_PASSWORD** (optional) → owner: view only. If empty, anyone with the link can view (read-only), but nobody can change anything without the admin password.
+### Signing in and roles
+Nobody can see anything without signing in.
+
+- **Owner** — username `admin` (or `ADMIN_USER`) with the password in `ADMIN_PASSWORD`. Always an administrator; the password is changed in Railway → Variables.
+- **Users** — the owner creates one account per person on the **Users** page and picks a role:
+  - **Administrator** — everything, including company settings, users, activity log and backups.
+  - **Editor** — adds, edits and deletes data (loads, attendance, expenses, certificates…), cannot change settings or users.
+  - **Viewer** — sees and prints everything, changes nothing.
+- **Shared viewer** (optional, old style) — username `viewer` with the password in `VIEW_PASSWORD`.
+
+Wrong passwords are rate-limited (10 tries per 15 minutes per address). Changing a password or disabling an account signs that person out everywhere.
 
 ## Environment variables
 
 | Variable | Required | Example |
 |---|---|---|
-| `ADMIN_PASSWORD` | yes | a strong password |
-| `VIEW_PASSWORD` | optional | password for the owner |
+| `ADMIN_PASSWORD` | yes | a strong password (the owner signs in as `admin`) |
+| `ADMIN_USER` | optional | owner's username, default `admin` |
+| `ADMIN_NAME` | optional | owner's name shown in the app and the activity log |
+| `VIEW_PASSWORD` | optional | a shared read-only login with username `viewer` |
 | `DATA_DIR` | yes on Railway | `/data` (the Volume mount path) |
 | `SESSION_SECRET` | optional | any long random string |
 | `PORT` | set by Railway | — |
@@ -48,13 +62,13 @@ Kurdish (Sorani), Arabic and English · light and dark · phone and laptop · da
 
 ```bash
 ADMIN_PASSWORD=admin node server.js
-# open http://localhost:3000
+# open http://localhost:3000 and sign in as admin / admin
 ```
 
 ## Deploy on Railway
 
 1. New Project → Deploy from GitHub repo → pick this repo (branch `main`).
-2. Service → **Variables**: `ADMIN_PASSWORD`, `DATA_DIR=/data` (and `VIEW_PASSWORD` if wanted).
+2. Service → **Variables**: `ADMIN_PASSWORD`, `DATA_DIR=/data` (optional: `ADMIN_NAME`, `VIEW_PASSWORD`).
 3. Service → **Volumes** → add a volume mounted at `/data` (**required**, otherwise data is lost on every redeploy).
 4. Settings → Networking → **Generate Domain**.
 

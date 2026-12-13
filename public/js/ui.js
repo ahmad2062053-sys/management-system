@@ -1,7 +1,7 @@
 // UI kit: buttons, cards, tables, dialogs, forms, filters, toasts, tooltips.
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
-import { esc, fmtDate, parseDate, parseMoney, parseQty, num, $, $$, todayISO, nd, maskDate } from "./util.js";
+import { esc, fmtDate, parseDate, parseMoney, parseQty, num, $, $$, todayISO, nd, maskDate, fmtWhen } from "./util.js";
 import * as store from "./store.js";
 
 export { icon };
@@ -72,9 +72,89 @@ export function toast(msg, tone = "good") {
   setTimeout(() => el.classList.add("out"), 2600);
   setTimeout(() => el.remove(), 3000);
 }
+// server error codes -> words people understand
+export function errText(e) {
+  const code = (e && (e.code || e.message)) || String(e);
+  const known = { "permission-denied": "noPermission", "username-taken": "errUsernameTaken", "bad-username": "errBadUsername", "short-password": "errShortPassword",
+    "name-required": "errNameRequired", "bad-role": "errBadRole", "last-admin": "errLastAdmin", "cannot-delete-self": "errDeleteSelf", "wrong-current": "errWrongCurrent",
+    "owner-password-in-railway": "errOwnerPassword" };
+  if (known[code]) return t(known[code]);
+  if (e && e.status === 403) return t("noPermission");
+  if (e && e.status === 401) return t("loginNeeded");
+  return code;
+}
 export function fail(e) {
-  const m = e && e.status === 403 ? t("noPermission") : e && e.status === 401 ? t("loginNeeded") : (e && e.message) || String(e);
-  toast(t("saveFailed") + " · " + m, "bad");
+  toast(t("saveFailed") + " · " + errText(e), "bad");
+}
+
+// ---------- popover menu ----------
+// popover(anchor, html, {up, cls, onClick}) opens a small menu next to a button. Clicking the same button again closes it.
+let pop = null;
+export function closePop() {
+  if (!pop) return false;
+  const p = pop; pop = null;
+  p.el.remove();
+  p.anchor.setAttribute("aria-expanded", "false");
+  document.removeEventListener("pointerdown", p.outside, true);
+  return true;
+}
+export function popover(anchor, html, o = {}) {
+  if (pop && pop.anchor === anchor) { closePop(); return null; }
+  closePop();
+  const el = document.createElement("div");
+  el.className = "pop " + (o.cls || "") + (o.up ? " up" : "");
+  el.setAttribute("role", "menu");
+  el.innerHTML = html;
+  if (o.width) el.style.width = o.width + "px";
+  document.body.appendChild(el);
+  const r = anchor.getBoundingClientRect(), rtl = document.documentElement.dir === "rtl";
+  if (o.matchWidth) el.style.minWidth = Math.max(230, r.width) + "px";
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let left = o.up ? (rtl ? r.right - w : r.left) : (rtl ? r.left : r.right - w);
+  let top = o.up ? r.top - h - 8 : r.bottom + 8;
+  left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+  top = Math.max(8, Math.min(window.innerHeight - h - 8, top));
+  el.style.left = left + "px"; el.style.top = top + "px";
+  anchor.setAttribute("aria-expanded", "true");
+  const outside = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePop(); };
+  setTimeout(() => document.addEventListener("pointerdown", outside, true));
+  el.addEventListener("click", (e) => {
+    const it = e.target.closest("[data-pi]");
+    if (it && o.onClick) { closePop(); o.onClick(it.dataset.pi, it); }
+    else if (e.target.closest("a[href]")) closePop();
+  });
+  pop = { el, anchor, outside };
+  requestAnimationFrame(() => el.classList.add("open"));
+  const first = el.querySelector("[data-pi],a[href]");
+  if (first && o.focus !== false && matchMedia("(pointer: fine)").matches) first.focus({ preventScroll: true });
+  return pop;
+}
+window.addEventListener("resize", () => closePop());
+window.addEventListener("hashchange", () => closePop());
+// keyboard inside a menu: arrows move, Escape closes
+document.addEventListener("keydown", (e) => {
+  if (!pop) return;
+  if (e.key === "Escape") { e.stopImmediatePropagation(); const a = pop.anchor; closePop(); a.focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const items = $$("[data-pi],a[href]", pop.el);
+  if (!items.length) return;
+  e.preventDefault();
+  const i = items.indexOf(document.activeElement);
+  items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+}, true);
+
+// avatar with initials; the colour follows the name so a person keeps the same colour everywhere
+const AV = ["#2f6fdb", "#0f8a6a", "#b4541a", "#8a3fd1", "#c22f6a", "#4a7a12", "#006f8e", "#8f6a00"];
+export function initials(name) {
+  const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+  const a = Array.from(parts[0] || "?")[0] || "?";
+  const b = parts.length > 1 ? Array.from(parts[parts.length - 1])[0] : "";
+  return (a + b).toUpperCase();
+}
+export function avatar(name, cls = "") {
+  let h = 0;
+  for (const ch of String(name || "")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `<span class="av ${cls}" style="--av:${AV[h % AV.length]}" aria-hidden="true">${esc(initials(name))}</span>`;
 }
 
 // ---------- modal ----------
@@ -159,6 +239,12 @@ function fieldHtml(f, v, uidp) {
       inp = `<input class="in num" ${common} inputmode="decimal" dir="ltr" value="${v === "" || v == null ? "" : String(f.type === "qty" && f.comma ? String(v).replace(".", ",") : v)}" placeholder="${esc(f.ph || "0")}"${req}>`; break;
     case "date":
       inp = `<div class="datef"><input class="in" ${common} inputmode="numeric" dir="ltr" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(fmtDate(v))}"${req}><button type="button" class="datebtn" tabindex="-1" aria-label="${t("pickDate")}">${icon("calendar")}</button><input type="date" class="datepick" tabindex="-1" aria-hidden="true"></div>`; break;
+    case "password":
+      inp = `<div class="pwf"><input class="in" type="password" ${common} dir="ltr" autocomplete="${f.auto || "new-password"}" spellcheck="false" placeholder="${esc(f.ph || "")}"${req}><button type="button" class="datebtn" data-pwtoggle tabindex="-1" aria-label="${t("showPassword")}" title="${t("showPassword")}">${icon("eye")}</button></div>`; break;
+    case "radio": {
+      const opts = typeof f.opts === "function" ? f.opts() : f.opts;
+      inp = `<div class="roles" role="radiogroup">${opts.map(([val, title, desc, off], i) => `<label class="role-o"><input type="radio" name="${id}" ${i ? "" : `id="${id}" `}data-k="${f.k}" data-type="radio" value="${esc(val)}"${String(val) === String(v) ? " checked" : ""}${off ? " disabled" : ""}><div><b>${title}</b>${desc ? `<span>${desc}</span>` : ""}</div></label>`).join("")}</div>`; break;
+    }
     case "check":
       return `<div class="fld chk ${f.span ? "span" + f.span : ""}"${f.show ? ` data-show="${f.k}"` : ""}><label class="switch"><input type="checkbox" ${common}${v ? " checked" : ""}><span class="sw"></span><span>${f.label}</span></label>${hint}</div>`;
     case "photo":
@@ -169,13 +255,23 @@ function fieldHtml(f, v, uidp) {
   return `<div class="fld ${f.span ? "span" + f.span : ""}"${f.show ? ` data-show="${f.k}"` : ""}>${lab}${inp}${hint}</div>`;
 }
 
+// the input that holds a field's value (for radio groups: the checked one)
+function fieldEl(root, f) {
+  if (f.type === "radio") return root.querySelector(`[data-k="${f.k}"]:checked`) || root.querySelector(`[data-k="${f.k}"]`);
+  return root.querySelector(`[data-k="${f.k}"]`);
+}
+function rawVal(el, f) {
+  if (el.type === "checkbox") return el.checked;
+  if (el.type === "radio") return el.checked ? el.value : "";
+  return f.type === "password" ? el.value : el.value.trim();
+}
 function readFields(root, fields) {
   const vals = {}, errs = [];
   fields.forEach((f) => {
     if (f.type === "section") return;
-    const el = root.querySelector(`[data-k="${f.k}"]`);
+    const el = fieldEl(root, f);
     if (!el) return;
-    let v = el.type === "checkbox" ? el.checked : el.value.trim();
+    let v = rawVal(el, f);
     if (f.type === "money") v = v === "" ? "" : parseMoney(v);
     else if (f.type === "qty" || f.type === "pct" || f.type === "int") v = v === "" ? "" : parseQty(v);
     else if (f.type === "date") v = v === "" ? "" : parseDate(v);
@@ -183,14 +279,15 @@ function readFields(root, fields) {
   });
   fields.forEach((f) => {
     if (f.type === "section") return;
-    const el = root.querySelector(`[data-k="${f.k}"]`);
+    const el = fieldEl(root, f);
     if (!el) return;
     const fld = el.closest(".fld");
     const visible = !f.show || f.show(vals);
     let bad = false;
     if (visible) {
       const v = vals[f.k];
-      const raw = el.type === "checkbox" ? "x" : el.value.trim();
+      const raw = el.type === "checkbox" ? "x" : String(rawVal(el, f));
+      if (f.min && raw !== "" && raw.length < f.min) bad = true;
       if (f.req && (v === "" || v == null || (typeof v === "number" && isNaN(v)) || (f.type === "check" && !v))) bad = true;
       if (raw !== "" && typeof v === "number" && isNaN(v)) bad = true;
       if (f.type === "date" && raw !== "" && !v) bad = true;
@@ -234,6 +331,15 @@ function bindFormBehaviour(root, fields, onInput) {
     box.classList.remove("busy");
   });
   root.addEventListener("click", (e) => {
+    const pw = e.target.closest("[data-pwtoggle]");
+    if (pw) {
+      const inp = pw.parentNode.querySelector("input");
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      pw.innerHTML = icon(show ? "eyeOff" : "eye");
+      pw.setAttribute("aria-label", t(show ? "hidePassword" : "showPassword"));
+      return;
+    }
     const c = e.target.closest("[data-photo-clear]");
     if (!c) return;
     const box = c.closest(".photof");
@@ -266,9 +372,10 @@ export function setField(root, k, v, type) {
 function readFieldsLoose(root, fields) {
   const vals = {};
   fields.forEach((f) => {
-    const el = root.querySelector(`[data-k="${f.k}"]`);
+    if (f.type === "section") return;
+    const el = fieldEl(root, f);
     if (!el) return;
-    let v = el.type === "checkbox" ? el.checked : el.value.trim();
+    let v = rawVal(el, f);
     if (f.type === "money") v = v === "" ? "" : parseMoney(v);
     else if (f.type === "qty" || f.type === "pct" || f.type === "int") v = v === "" ? "" : parseQty(v);
     else if (f.type === "date") v = parseDate(v);
@@ -283,15 +390,17 @@ export function formBody(fields, value, uidp = "f_") {
 }
 
 // Open a form in a dialog. onSubmit(vals) may return a promise; return false to keep it open.
-export function openForm({ title, fields, value = {}, onSubmit, onDelete, saveNew, preview, wide, submitLabel, note, onInput }) {
-  const editable = store.canEdit();
-  const body = (note ? `<div class="note">${note}</div>` : "") + `<form class="form" novalidate>${formBody(fields, value)}${preview ? `<div class="preview" data-preview></div>` : ""}<button type="submit" hidden></button></form>`;
+export function openForm({ title, fields, value = {}, onSubmit, onDelete, saveNew, preview, wide, submitLabel, note, onInput, editable = store.canEdit(), doneText }) {
+  const by = value.updatedBy || value.createdBy;
+  const when = value.updatedAt || value.createdAt;
+  const edited = by && value.id ? `<div class="edited">${icon("clock")}<span>${t("lastEditedBy", { u: `<b>${esc(by)}</b>`, d: when ? fmtWhen(when) : "" })}</span></div>` : "";
+  const body = (note ? `<div class="note">${note}</div>` : "") + `<form class="form" novalidate>${formBody(fields, value)}${preview ? `<div class="preview" data-preview></div>` : ""}<button type="submit" hidden></button></form>` + edited;
   const foot = editable
     ? `${onDelete ? `<button type="button" class="btn btn-ghost btn-danger-text" data-del>${icon("trash")}<span>${t("delete")}</span></button>` : ""}<span class="grow"></span><button type="button" class="btn btn-ghost" data-close>${t("cancel")}</button>${saveNew ? `<button type="button" class="btn btn-ghost" data-savenew>${icon("plus")}<span>${t("saveAndNew")}</span></button>` : ""}<button type="button" class="btn btn-primary" data-save>${icon("check")}<span>${submitLabel || t("save")}</span></button>`
     : `<span class="grow"></span><span class="ro-note">${icon("lock")} ${t("viewOnly")}</span><button type="button" class="btn btn-ghost" data-close>${t("close")}</button>`;
   const m = modal({ title, body, foot, wide });
   const form = $("form", m.el);
-  if (!editable) $$("input,select,textarea,button", form).forEach((x) => (x.disabled = true));
+  if (!editable) $$("input,select,textarea,button:not([data-pwtoggle])", form).forEach((x) => (x.disabled = true));
   const pv = $("[data-preview]", m.el);
   bindFormBehaviour(form, fields, (vals, root, key) => {
     let changed = false;
@@ -314,11 +423,11 @@ export function openForm({ title, fields, value = {}, onSubmit, onDelete, saveNe
     try {
       const r = await onSubmit(vals, again);
       if (r === false) return;
-      toast(t("saved"));
+      toast(doneText || t("saved"));
       if (again && saveNew) {
         const next = saveNew(vals);
         m.close();
-        openForm({ title, fields, value: next, onSubmit, onDelete: null, saveNew, preview, wide, submitLabel, note, onInput });
+        openForm({ title, fields, value: next, onSubmit, onDelete: null, saveNew, preview, wide, submitLabel, note, onInput, editable, doneText });
       } else m.close();
     } catch (e) { fail(e); }
     finally { busy = false; $$(".modal-f .btn", m.el).forEach((b) => (b.disabled = false)); }

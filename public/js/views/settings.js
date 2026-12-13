@@ -1,13 +1,18 @@
 // Settings: company, signatures, money rules, labour rules, backup.
 import { t, LANGS, lang } from "../i18n.js";
 import * as store from "../store.js";
-import { pageHead, btn, kv, openForm, icon, confirmBox, toast, fail, photo } from "../ui.js";
+import { pageHead, btn, kv, openForm as baseForm, icon, confirmBox, toast, fail, photo, avatar } from "../ui.js";
 import { esc, money, num } from "../util.js";
+import { roleLabel } from "./users.js";
+import { passwordDialog } from "../parts.js";
+
+// company-wide settings are changed by administrators only
+const openForm = (o) => baseForm(Object.assign({ editable: store.isAdmin() }, o));
 
 const saveSettings = (vals) => store.put("settings", "main", Object.assign({}, store.get("settings", "main") || {}, vals));
 
 function sec(title, text, body, act) {
-  return `<div class="set-sec"><div><h3>${title}</h3><p>${text}</p></div><div>${body}${act && store.canEdit() ? `<div class="mt">${btn(t("edit"), { icon: "edit", act, sm: true })}</div>` : ""}</div></div>`;
+  return `<div class="set-sec"><div><h3>${title}</h3><p>${text}</p></div><div>${body}${act && store.isAdmin() ? `<div class="mt">${btn(t("edit"), { icon: "edit", act, sm: true })}</div>` : ""}</div></div>`;
 }
 
 export default {
@@ -20,9 +25,11 @@ export default {
       ${sec(t("moneyRules"), t("moneyRulesHelp"), kv([[t("usdRate"), "1 USD = " + num(s.usdRate) + " " + t("iqd")], [t("defaultRetention"), num(s.retention, 2) + "%"], [t("defaultTax"), num(s.tax, 2) + "%"]]), "money")}
       ${sec(t("laborRules"), t("laborRulesHelp"), kv([[t("otStart"), num(s.otStart) + ":00"], [t("otDivisor"), t("otDivText", { d: num(s.otDiv) })]]), "labor")}
       ${sec(t("languageTheme"), t("languageThemeHelp"), `<div class="row">${LANGS.map(([k, l]) => `<button class="btn${lang() === k ? " btn-dark" : ""}" data-act="lang" data-v="${k}">${l}</button>`).join("")}<span style="width:12px"></span><button class="btn" data-act="theme">${icon("moon")}<span>${t("toggleTheme")}</span></button></div>`)}
-      ${sec(t("backup"), t("backupHelp"), `<div class="row">${me.canEdit ? `<a class="btn" href="/api/export">${icon("download")}<span>${t("downloadBackup")}</span></a><label class="btn btn-ghost">${icon("upload")}<span>${t("restoreBackup")}</span><input type="file" accept="application/json,.json" hidden id="restore"></label>` : `<span class="muted">${t("adminOnly")}</span>`}</div><div class="hint mt">${t("autoBackupNote")}</div>`)}
-      ${sec(t("account"), t("accountHelp"), kv([[t("signedInAs"), t(me.canEdit ? "roleAdmin" : "roleViewer")], [t("viewAccess"), me.viewNeedsLogin ? t("viewNeedsPassword") : t("viewOpen")]]) + `<div class="hint mt">${t("passwordsHelp")}</div><div class="mt">${me.canEdit ? `<a class="btn btn-ghost btn-sm" href="/api/logout">${icon("logout")}<span>${t("logout")}</span></a>` : `<a class="btn btn-primary btn-sm" href="/login">${icon("login")}<span>${t("login")}</span></a>`}</div>`)}
-      ${sec(t("about"), t("aboutHelp"), `<div class="muted">Road Costing · کارگەی جادە · v2.0</div>`)}
+      ${sec(t("backup"), t("backupHelp"), `<div class="row">${store.isAdmin() ? `<a class="btn" href="/api/export">${icon("download")}<span>${t("downloadBackup")}</span></a><label class="btn btn-ghost">${icon("upload")}<span>${t("restoreBackup")}</span><input type="file" accept="application/json,.json" hidden id="restore"></label>` : `<span class="muted">${icon("lock")} ${t("adminOnly")}</span>`}</div><div class="hint mt">${t("autoBackupNote")}</div>`)}
+      ${sec(t("account"), t("accountHelp"), `<div class="row" style="gap:14px">${avatar(me.name || me.username, "lg")}<div><b>${esc(me.name || me.username)}</b><div class="muted"><span dir="ltr">@${esc(me.username)}</span> · ${roleLabel(me)}</div></div></div>
+        <div class="row mt">${me.id && me.id !== "owner" && me.id !== "viewer" ? btn(t("changePassword"), { icon: "key", act: "password", sm: true }) : ""}${store.isAdmin() ? btn(t("manageUsers"), { icon: "shield", href: "#/users", sm: true }) + btn(t("activity"), { icon: "activity", href: "#/activity", sm: true, kind: "ghost" }) : ""}${btn(t("logout"), { icon: "logout", act: "logout", sm: true, kind: "ghost", cls: "btn-danger-text" })}</div>
+        ${me.id === "owner" ? `<div class="hint mt">${t("ownerPasswordHelp")}</div>` : ""}`)}
+      ${sec(t("about"), t("aboutHelp"), `<div class="muted">Road Costing · کارگەی جادە · v3.0</div><div class="hint mt">${t("fontsCredit")}</div>`)}
     </div></div>`;
   },
   mount(root) {
@@ -41,6 +48,8 @@ export default {
     });
   },
   actions: {
+    password: () => passwordDialog(),
+    logout: () => store.logout(),
     company: () => openForm({
       title: t("company"), value: store.settings(),
       fields: [

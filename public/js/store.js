@@ -4,8 +4,8 @@ import { uid } from "./util.js";
 const data = {};
 const cache = {};
 const subs = new Set();
-let me = { role: "view", canEdit: false };
-let es = null, ready = false, online = false, readyResolve;
+let me = { id: "", name: "", username: "", role: "viewer", canEdit: false, isAdmin: false };
+let es = null, ready = false, online = false, readyResolve, meTimer = 0;
 const readyP = new Promise((r) => (readyResolve = r));
 
 export const DEFAULT_SETTINGS = {
@@ -20,21 +20,38 @@ export const isOnline = () => online;
 export const whenReady = () => readyP;
 export const role = () => me.role;
 export const canEdit = () => !!me.canEdit;
+export const isAdmin = () => !!me.isAdmin;
 export const meInfo = () => me;
 
-export async function init() {
-  const r = await fetch("/api/me", { credentials: "same-origin" });
+// Who am I? A 401 means the session ended (signed out, password changed, account disabled): go to the login page.
+async function loadMe() {
+  const r = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
   if (r.status === 401) { location.href = "/login"; throw new Error("login"); }
-  me = await r.json();
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const next = await r.json();
+  const changed = next.id !== me.id || next.role !== me.role || next.name !== me.name;
+  me = next;
+  return changed;
+}
+export async function init() {
+  await loadMe();
   connect();
   return readyP;
+}
+export async function refreshMe() {
+  try { if (await loadMe()) notify(["_me"]); } catch (e) { /* offline: keep the old one */ }
 }
 
 function connect() {
   if (es) es.close();
   es = new EventSource("/api/stream");
   es.onopen = () => { online = true; notify(["_net"]); };
-  es.onerror = () => { online = false; notify(["_net"]); };
+  es.onerror = () => {
+    online = false; notify(["_net"]);
+    // the stream also drops when the session is ended on the server: check once, then let EventSource retry
+    clearTimeout(meTimer);
+    meTimer = setTimeout(refreshMe, 1500);
+  };
   es.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "snapshot") {
@@ -42,7 +59,7 @@ function connect() {
       Object.assign(data, m.data || {});
       Object.keys(cache).forEach((k) => delete cache[k]);
       online = true;
-      if (!ready) { ready = true; readyResolve(); }
+      if (!ready) { ready = true; readyResolve(); } else refreshMe();
       notify(["*"]);
       return;
     }
@@ -67,7 +84,7 @@ export function settings() {
   return Object.assign({}, DEFAULT_SETTINGS, get("settings", "main") || {});
 }
 
-async function call(method, url, body) {
+export async function call(method, url, body) {
   const r = await fetch(url, {
     method, credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
@@ -75,12 +92,19 @@ async function call(method, url, body) {
   });
   let j = {};
   try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && !url.startsWith("/api/password")) { location.href = "/login"; }
   if (!r.ok) {
     const err = new Error(j.error || "HTTP " + r.status);
     err.status = r.status;
+    err.code = j.error || "";
     throw err;
   }
   return j;
+}
+export async function logout() {
+  try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {}
+  if (es) es.close();
+  location.href = "/login";
 }
 
 function local(col, id, doc) {

@@ -39,7 +39,7 @@ function overview(p, st) {
       <div class="pl"><span>${t("timeUsed")}</span><b>${st.timePct != null ? pct(st.timePct) : "—"}</b></div>${progress(st.timePct || 0, "brand")}
       <div class="mt">${st.timePct == null ? `<span class="muted">${t("setDatesForTime")}</span>` : behind ? status("warn", t("behindSchedule")) : status("good", t("onSchedule"))}
       ${st.daysLeft != null && C.isActive(p) ? " · " + (st.daysLeft >= 0 ? t("daysLeft", { n: st.daysLeft }) : `<span class="v-bad">${t("daysOver", { n: -st.daysLeft })}</span>`) : ""}</div>
-      ${months.length ? `<div class="mt2">${legend([{ name: t("workDone"), color: "--series-1" }, { name: t("costs"), color: "--series-2" }])}<div class="mt">${columns({ labels: months.map(monthLabel), series: [{ name: t("workDone"), color: "--series-1", values: months.map((k) => em[k] || 0) }, { name: t("costs"), color: "--series-2", values: months.map((k) => cm[k] || 0) }], tipFmt: (v) => money(v), height: 200 })}</div></div>` : ""}
+      ${months.length ? `<div class="mt2">${legend([{ name: t("workDone"), color: "--series-1" }, { name: t("costs"), color: "--series-2" }])}<div class="mt">${columns({ labels: months.map((k) => monthLabel(k)), series: [{ name: t("workDone"), color: "--series-1", values: months.map((k) => em[k] || 0) }, { name: t("costs"), color: "--series-2", values: months.map((k) => cm[k] || 0) }], tipFmt: (v) => money(v), height: 200 })}</div></div>` : ""}
     `)}
     ${card(t("costBreakdown"), bd.length ? hbars(bd, { fmt: (v) => compact(v), color: "--series-2" }) : empty({ ic: "receipt", title: t("noCostsYet") }), { sub: money(st.costs.total), actions: `<a class="btn btn-ghost btn-sm" href="#/project/${p.id}/costs">${t("details")}${icon("next", "flip")}</a>` })}
   </div>

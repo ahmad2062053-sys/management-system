@@ -10,7 +10,7 @@ import { projStatus } from "../parts.js";
 
 const PERIODS = () => [["month", t("thisMonth")], ["lastmonth", t("lastMonth")], ["year", t("thisYear")], ["all", t("allTime")]];
 
-function alerts(projects) {
+export function alerts(projects = store.list("projects")) {
   const out = [];
   projects.filter(C.isActive).forEach((p) => {
     const st = C.projectStats(p);
@@ -74,7 +74,7 @@ export default {
     const em = {}; projects.forEach((p) => { const m = C.earnedByMonth(p); for (const k in m) em[k] = (em[k] || 0) + m[k]; });
     const cm = C.costsByMonth();
     const chart = columns({
-      labels: months.map(monthLabel),
+      labels: months.map((k) => monthLabel(k)),
       series: [{ name: t("workDone"), color: "--series-1", values: months.map((k) => em[k] || 0) }, { name: t("costs"), color: "--series-2", values: months.map((k) => cm[k] || 0) }],
       tipFmt: (v) => money(v),
     });

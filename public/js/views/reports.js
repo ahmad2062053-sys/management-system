@@ -55,7 +55,7 @@ function run(key, s) {
       const rec = {}; store.list("receipts").filter((r) => !s.project || r.project === s.project).forEach((r) => { const k = (r.date || "").slice(0, 7); rec[k] = (rec[k] || 0) + C.toIQD(r.amount, r.cur || (store.get("projects", r.project) || {}).cur); });
       return R({
         title: t("rpMonthly"), subtitle: t("last12Months") + (s.project ? " · " + esc(C.projectName(s.project)) : ""),
-        blocks: [{ cols: [{ label: t("month") }, { label: t("workDone"), cls: "num" }, { label: t("costs"), cls: "num" }, { label: t("profit"), cls: "num" }, { label: t("received"), cls: "num" }], rows: months.map((k) => [monthLabel(k), num(em[k] || 0), num(cm[k] || 0), num((em[k] || 0) - (cm[k] || 0)), num(rec[k] || 0)]), foot: [t("total"), num(sum(months, (k) => em[k] || 0)), num(sum(months, (k) => cm[k] || 0)), num(sum(months, (k) => (em[k] || 0) - (cm[k] || 0))), num(sum(months, (k) => rec[k] || 0))] }],
+        blocks: [{ cols: [{ label: t("month") }, { label: t("workDone"), cls: "num" }, { label: t("costs"), cls: "num" }, { label: t("profit"), cls: "num" }, { label: t("received"), cls: "num" }], rows: months.map((k) => [monthLabel(k, true), num(em[k] || 0), num(cm[k] || 0), num((em[k] || 0) - (cm[k] || 0)), num(rec[k] || 0)]), foot: [t("total"), num(sum(months, (k) => em[k] || 0)), num(sum(months, (k) => cm[k] || 0)), num(sum(months, (k) => (em[k] || 0) - (cm[k] || 0))), num(sum(months, (k) => rec[k] || 0))] }],
         csv: { name: "monthly", rows: [[t("month"), t("workDone"), t("costs"), t("profit"), t("received")]].concat(months.map((k) => [k, em[k] || 0, cm[k] || 0, (em[k] || 0) - (cm[k] || 0), rec[k] || 0])) },
         filename: "monthly_summary",
       });
