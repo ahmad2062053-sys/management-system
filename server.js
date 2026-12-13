@@ -230,7 +230,19 @@ function serveStatic(req, res, file) {
   res.writeHead(200, headers);
   res.end(buf);
 }
-const PUBLIC_FILES = /^\/(icon\.svg|manifest\.webmanifest|fonts\/[a-z0-9\-]+\.(woff2|css))$/;
+const PUBLIC_FILES = /^\/(icon\.svg|manifest\.webmanifest|fonts\/[a-z0-9\-]+\.(woff2|css)|icons\/[a-z0-9\-]+\.png)$/;
+
+// Service worker for the installed app: the app files to keep on the device, and a version made
+// from their contents so that every deploy reaches phones and PCs that installed the app.
+function walk(dir) { return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]); }
+const SW = (() => {
+  const files = walk(PUB).sort();
+  const hash = crypto.createHash("sha256");
+  files.forEach((f) => { hash.update(f); hash.update(fs.readFileSync(f)); });
+  const rel = (f) => "/" + path.relative(PUB, f).split(path.sep).join("/");
+  const shell = ["/", "/login"].concat(files.map(rel).filter((u) => /^\/(js\/.*\.js|css\/.*\.css|fonts\/.*\.(woff2|css)|icon\.svg|icons\/(favicon-32|icon-192|apple-touch-icon)\.png)$/.test(u)));
+  return fs.readFileSync(path.join(PUB, "sw.js"), "utf8").replace('"__VERSION__"', JSON.stringify(hash.digest("hex").slice(0, 12))).replace("__SHELL__", JSON.stringify(shell));
+})();
 
 function validUsername(u) { return /^[a-z0-9._\-]{3,32}$/.test(u) && u !== OWNER_USER && u !== "viewer"; }
 
@@ -248,6 +260,8 @@ http.createServer(async (req, res) => {
       if (me) return redirect(res, "/");
       return serveStatic(req, res, path.join(PUB, "login.html"));
     }
+    if (p === "/sw.js") return send(res, 200, SW, "text/javascript; charset=utf-8", req, { "Cache-Control": "no-cache" });
+    if (p === "/favicon.ico") return serveStatic(req, res, path.join(PUB, "icons", "favicon-32.png"));
     if (PUBLIC_FILES.test(p)) {
       const f = path.join(PUB, p.slice(1));
       if (fs.existsSync(f)) return serveStatic(req, res, f);

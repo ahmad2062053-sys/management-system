@@ -3,9 +3,10 @@ import { t, setLang, lang, applyLang, LANGS } from "./i18n.js";
 import * as store from "./store.js";
 import * as C from "./calc.js";
 import { icon, initTooltips, viewPhoto, modal, popover, closePop, avatar } from "./ui.js";
-import { $, $$, debounce, parseDate, esc, nd, fmtDate, maskDate } from "./util.js";
+import { $, $$, debounce, parseDate, esc, nd, fmtDate, maskDate, fmtWhen } from "./util.js";
 import * as P from "./parts.js";
 import { closeReport } from "./print.js";
+import * as pwa from "./pwa.js";
 
 import dashboard, { alerts as getAlerts } from "./views/dashboard.js";
 import projects from "./views/projects.js";
@@ -34,7 +35,8 @@ const NAV = [
   ["navFinance", [["expenses", "receipt", "#/expenses"], ["suppliers", "supplier", "#/suppliers"], ["reports", "reports", "#/reports"]]],
   ["navSystem", [["settings", "settings", "#/settings"], ["users", "shield", "#/users", true], ["activity", "activity", "#/activity", true]]],
 ];
-const TABBAR = [["dashboard", "dashboard", "#/"], ["projects", "road", "#/projects"], ["loads", "truck", "#/loads"], ["staff", "users", "#/staff"]];
+// [route, icon, href, short label for the phone tab bar]
+const TABBAR = [["dashboard", "dashboard", "#/"], ["projects", "road", "#/projects"], ["loads", "truck", "#/loads"], ["staff", "users", "#/staff", "staffTab"]];
 const QUICK = [
   ["truck", "addLoad", () => P.loadForm()], ["daily", "addDaily", () => P.dailyForm()], ["receipt", "addExpense", () => P.expenseForm()],
   ["wallet", "payDriver", () => P.driverPayForm()], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
@@ -66,8 +68,7 @@ function theme() {
 }
 function applyTheme() {
   document.documentElement.dataset.theme = theme();
-  const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = theme() === "dark" ? "#0a0c0f" : "#15181e";
+  pwa.paintThemeColor();
 }
 function toggleTheme() {
   try { localStorage.setItem("rc.theme", theme() === "dark" ? "light" : "dark"); } catch (x) {}
@@ -111,9 +112,10 @@ function shell() {
           ${me.canEdit ? `<button type="button" class="btn btn-primary btn-sm" data-act="quick" title="${t("quickAdd")}">${icon("plus")}<span>${t("quickAdd")}</span></button>` : `<span class="ro-pill" title="${t("viewOnlyHelp")}">${icon("lock")}<span>${t("viewOnly")}</span></span>`}
         </div>
       </header>
+      <div class="offbar" id="offbar" role="status" hidden></div>
       <main class="view cardy-on" id="view"></main>
     </div>
-    <nav class="tabbar">${TABBAR.map(([k, ic, href]) => `<a href="${href}" data-nav="${k}">${icon(ic)}<span>${t(k)}</span></a>`).join("")}<button type="button" data-act="menu">${icon("menu")}<span>${t("more")}</span></button></nav>
+    <nav class="tabbar">${TABBAR.map(([k, ic, href, short]) => `<a href="${href}" data-nav="${k}">${icon(ic)}<span>${t(short || k)}</span></a>`).join("")}<button type="button" data-act="menu">${icon("menu")}<span>${t("more")}</span></button></nav>
   </div>`;
   alertsDirty = true;
 }
@@ -153,13 +155,25 @@ function render() {
   netState();
   paintBell();
 }
+let offTimer = 0;
 function netState() {
   const n = $("#net");
   if (!n) return;
-  const on = store.isOnline();
-  n.classList.toggle("off", !on);
-  n.title = on ? t("liveHelp") : t("offlineHelp");
-  n.querySelector("span").textContent = on ? t("live") : t("offline");
+  const on = store.isOnline(), wait = store.isConnecting();
+  n.classList.toggle("off", !on && !wait);
+  n.classList.toggle("wait", wait);
+  n.title = on ? t("liveHelp") : wait ? t("connecting") : t("offlineHelp");
+  n.querySelector("span").textContent = on ? t("live") : wait ? t("connecting") : t("offline");
+  // a short drop (server restart, lift, tunnel) is not worth a banner: wait a few seconds
+  const bar = $("#offbar");
+  clearTimeout(offTimer);
+  if (on) { bar.hidden = true; return; }
+  offTimer = setTimeout(() => {
+    if (store.isOnline()) return;
+    const at = store.offlineSince();
+    bar.innerHTML = `${icon("offline")}<span>${at ? t("offlineBar", { d: fmtWhen(at) }) : t("offlineHelp")}</span>`;
+    bar.hidden = false;
+  }, wait ? 6000 : 3000);
 }
 function onRoute() {
   route = parseRoute();
@@ -203,6 +217,7 @@ function menuAction(k) {
     case "activity": return go("#/activity");
     case "settings": return go("#/settings");
     case "theme": return toggleTheme();
+    case "install": return pwa.install();
     case "logout": return store.logout();
   }
 }
@@ -212,6 +227,7 @@ function openUserMenu(btn) {
     ${ownAccount(me) ? mi("password", "key", t("changePassword")) : ""}
     ${admin ? mi("users", "shield", t("users")) + mi("activity", "activity", t("activity")) : ""}
     ${mi("settings", "settings", t("settings"))}
+    ${pwa.standalone() ? "" : mi("install", "install", t("installApp"))}
     <div class="pop-sep"></div><div class="pop-t">${t("language")}</div>${langItems()}
     ${mi("theme", dark ? "sun" : "moon", t(dark ? "lightMode" : "darkMode"))}
     <div class="pop-sep"></div>${mi("logout", "logout", t("logout"), "", "danger")}`;
@@ -248,6 +264,7 @@ function buildIndex() {
   add("actions", dark ? "sun" : "moon", t(dark ? "lightMode" : "darkMode"), t("theme"), toggleTheme, "theme dark light");
   LANGS.forEach(([k, l]) => { if (k !== lang()) add("actions", "globe", l, t("language"), () => switchLang(k), "language " + k); });
   if (ownAccount(me)) add("actions", "key", t("changePassword"), t("account"), P.passwordDialog, "password");
+  if (!pwa.standalone()) add("actions", "install", t("installApp"), t("account"), pwa.install, "install app home screen desktop iphone");
   add("actions", "logout", t("logout"), t("account"), () => store.logout(), "logout sign out");
   store.list("projects").slice().sort((a, b) => (C.isActive(b) - C.isActive(a)) || (b.updatedAt || 0) - (a.updatedAt || 0))
     .forEach((p) => add("projects", "road", p.name, [p.client, p.location].filter(Boolean).join(" · "), () => go("#/project/" + p.id), p.code || ""));
@@ -386,10 +403,14 @@ function bind() {
 async function boot() {
   applyLang();
   applyTheme();
+  pwa.registerSW();
   $("#app").innerHTML = `<div class="loading"><div class="spinner"></div><div>${t("loading")}</div></div>`;
   try { await store.init(); }
   catch (e) {
-    if (String(e.message) !== "login") $("#app").innerHTML = `<div class="loading">${icon("offline")}<div>${t("loadFailed")}</div><button class="btn" onclick="location.reload()">${t("retry")}</button></div>`;
+    if (String(e.message) === "login") return;
+    const noNet = navigator.onLine === false || e instanceof TypeError;
+    $("#app").innerHTML = `<div class="loading">${icon("offline")}<div>${t(noNet ? "noConnection" : "loadFailed")}</div><button class="btn" onclick="location.reload()">${t("retry")}</button></div>`;
+    window.addEventListener("online", () => location.reload(), { once: true });
     return;
   }
   shell();
@@ -409,5 +430,6 @@ async function boot() {
     schedule();
   });
   onRoute();
+  pwa.maybeHint();
 }
 boot();

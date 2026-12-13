@@ -77,7 +77,7 @@ export function errText(e) {
   const code = (e && (e.code || e.message)) || String(e);
   const known = { "permission-denied": "noPermission", "username-taken": "errUsernameTaken", "bad-username": "errBadUsername", "short-password": "errShortPassword",
     "name-required": "errNameRequired", "bad-role": "errBadRole", "last-admin": "errLastAdmin", "cannot-delete-self": "errDeleteSelf", "wrong-current": "errWrongCurrent",
-    "owner-password-in-railway": "errOwnerPassword" };
+    "owner-password-in-railway": "errOwnerPassword", offline: "offlineNoSave" };
   if (known[code]) return t(known[code]);
   if (e && e.status === 403) return t("noPermission");
   if (e && e.status === 401) return t("loginNeeded");

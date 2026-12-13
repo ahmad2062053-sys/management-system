@@ -5,7 +5,7 @@ const data = {};
 const cache = {};
 const subs = new Set();
 let me = { id: "", name: "", username: "", role: "viewer", canEdit: false, isAdmin: false };
-let es = null, ready = false, online = false, readyResolve, meTimer = 0;
+let es = null, ready = false, online = false, connecting = true, readyResolve, meTimer = 0, savedAt = 0;
 const readyP = new Promise((r) => (readyResolve = r));
 
 export const DEFAULT_SETTINGS = {
@@ -17,6 +17,8 @@ function notify(cols) { subs.forEach((fn) => { try { fn(cols); } catch (e) { con
 export const onChange = (fn) => (subs.add(fn), () => subs.delete(fn));
 export const isReady = () => ready;
 export const isOnline = () => online;
+export const isConnecting = () => connecting && !online;
+export const offlineSince = () => savedAt; // when the copy on this device was last updated
 export const whenReady = () => readyP;
 export const role = () => me.role;
 export const canEdit = () => !!me.canEdit;
@@ -33,21 +35,33 @@ async function loadMe() {
   me = next;
   return changed;
 }
+// Opens at once with the copy kept on this device (if any) while the live connection starts;
+// with no copy, waits for the server. A 401 from /api/me still sends a signed-out device to the login page.
 export async function init() {
+  const saved = await offGet().catch(() => null);
+  if (saved && saved.me && saved.me.id && saved.data) {
+    me = saved.me;
+    Object.assign(data, saved.data);
+    savedAt = saved.at || 0;
+    ready = true; readyResolve();
+    refreshMe();
+    connect();
+    return readyP;
+  }
   await loadMe();
   connect();
   return readyP;
 }
 export async function refreshMe() {
-  try { if (await loadMe()) notify(["_me"]); } catch (e) { /* offline: keep the old one */ }
+  try { if (await loadMe()) { saveOffline(); notify(["_me"]); } } catch (e) { /* offline: keep the old one */ }
 }
 
 function connect() {
   if (es) es.close();
   es = new EventSource("/api/stream");
-  es.onopen = () => { online = true; notify(["_net"]); };
+  es.onopen = () => { online = true; connecting = false; notify(["_net"]); };
   es.onerror = () => {
-    online = false; notify(["_net"]);
+    online = false; connecting = false; notify(["_net"]);
     // the stream also drops when the session is ended on the server: check once, then let EventSource retry
     clearTimeout(meTimer);
     meTimer = setTimeout(refreshMe, 1500);
@@ -58,8 +72,9 @@ function connect() {
       Object.keys(data).forEach((k) => delete data[k]);
       Object.assign(data, m.data || {});
       Object.keys(cache).forEach((k) => delete cache[k]);
-      online = true;
+      online = true; connecting = false;
       if (!ready) { ready = true; readyResolve(); } else refreshMe();
+      saveOffline();
       notify(["*"]);
       return;
     }
@@ -67,8 +82,50 @@ function connect() {
     const col = (data[m.col] = data[m.col] || {});
     if (m.doc) col[m.id] = m.doc; else delete col[m.id];
     delete cache[m.col];
+    saveOffline();
     notify([m.col]);
   };
+}
+
+// ---------- copy on this device ----------
+// The last data this device received, so the installed app opens instantly and can still be read
+// with no signal on site. Deleted on sign-out (and on the login page).
+const OFF_DB = "rc-offline";
+function offDb() {
+  return new Promise((ok, bad) => {
+    if (!window.indexedDB) return bad(new Error("no indexedDB"));
+    const r = indexedDB.open(OFF_DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => bad(r.error);
+  });
+}
+async function offGet() {
+  const db = await offDb();
+  return new Promise((ok, bad) => {
+    const q = db.transaction("kv").objectStore("kv").get("snap");
+    q.onsuccess = () => { ok(q.result); db.close(); };
+    q.onerror = () => { bad(q.error); db.close(); };
+  });
+}
+let saveTimer = 0;
+function saveOffline() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    if (!me.id) return;
+    try {
+      const db = await offDb(), at = Date.now();
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put({ me, data, at }, "snap");
+      tx.oncomplete = () => { savedAt = at; db.close(); };
+      tx.onerror = () => db.close();
+    } catch (e) { /* private mode or storage full: the app still works online */ }
+  }, 1200);
+}
+export async function clearOffline() {
+  clearTimeout(saveTimer);
+  try { indexedDB.deleteDatabase(OFF_DB); } catch (e) {}
+  try { if (window.caches) await caches.delete("rc-photos"); } catch (e) {}
 }
 
 // list("loads") -> array of docs with their id
@@ -84,12 +141,16 @@ export function settings() {
   return Object.assign({}, DEFAULT_SETTINGS, get("settings", "main") || {});
 }
 
+function offlineError() { const e = new Error("offline"); e.code = "offline"; return e; }
 export async function call(method, url, body) {
-  const r = await fetch(url, {
-    method, credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let r;
+  try {
+    r = await fetch(url, {
+      method, credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) { throw offlineError(); }
   let j = {};
   try { j = await r.json(); } catch (e) {}
   if (r.status === 401 && !url.startsWith("/api/password")) { location.href = "/login"; }
@@ -104,6 +165,7 @@ export async function call(method, url, body) {
 export async function logout() {
   try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); } catch (e) {}
   if (es) es.close();
+  await clearOffline();
   location.href = "/login";
 }
 
@@ -154,7 +216,9 @@ export async function upload(file) {
       type = "image/jpeg";
     } catch (e) { /* keep original */ }
   }
-  const r = await fetch("/api/upload", { method: "POST", credentials: "same-origin", headers: { "Content-Type": type }, body });
+  let r;
+  try { r = await fetch("/api/upload", { method: "POST", credentials: "same-origin", headers: { "Content-Type": type }, body }); }
+  catch (e) { throw offlineError(); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "upload failed");
   return j.id;

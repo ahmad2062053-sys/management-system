@@ -46,6 +46,17 @@ Nobody can see anything without signing in.
 
 Wrong passwords are rate-limited (10 tries per 15 minutes per address). Changing a password or disabling an account signs that person out everywhere.
 
+### Install it as an app (iPhone, Android, PC, Mac)
+It installs like a normal app — own icon, full screen, no browser bars. **Settings → App on phone & computer** (or the user menu → Install app) shows the steps for the device in use.
+
+- **iPhone / iPad:** open the link in **Safari** → Share → **Add to Home Screen** → Add. Sign in once inside the app (iPhone keeps the app's sign-in separate from Safari).
+- **Android:** Chrome → menu → **Install app**.
+- **Windows / Mac:** Chrome or Edge → the install icon in the address bar (or menu → Install Road Costing). Mac Safari: File → **Add to Dock**.
+
+The installed app opens instantly and still opens with no internet, showing the last data saved on that device (read only, with a banner saying so). That copy is deleted when the person signs out. After every deploy the app updates itself the next time it is opened (or at once with the **Update** button).
+
+How: `public/manifest.webmanifest`, `public/sw.js` (service worker — the server fills in the file list and a version made from the files, so every deploy reaches installed apps), `public/js/pwa.js` (install, updates), `public/icons/` (app icons and iPhone/iPad launch screens, made by `node tools/make-icons.js`).
+
 ## Environment variables
 
 | Variable | Required | Example |

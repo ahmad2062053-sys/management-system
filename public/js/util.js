@@ -151,7 +151,16 @@ export function debounce(fn, ms) { let tm; return (...a) => { clearTimeout(tm); 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const norm = (s) => nd(String(s || "")).toLowerCase().trim();
 
-export function download(filename, blob) {
+// iPhone/iPad (above all the home-screen app) cannot save from a download link: use the share sheet,
+// which offers "Save to Files", WhatsApp, Mail …
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export async function download(filename, blob) {
+  if (IOS && navigator.canShare) {
+    try {
+      const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;

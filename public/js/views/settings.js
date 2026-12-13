@@ -5,6 +5,7 @@ import { pageHead, btn, kv, openForm as baseForm, icon, confirmBox, toast, fail,
 import { esc, money, num } from "../util.js";
 import { roleLabel } from "./users.js";
 import { passwordDialog } from "../parts.js";
+import * as pwa from "../pwa.js";
 
 // company-wide settings are changed by administrators only
 const openForm = (o) => baseForm(Object.assign({ editable: store.isAdmin() }, o));
@@ -25,7 +26,9 @@ export default {
       ${sec(t("moneyRules"), t("moneyRulesHelp"), kv([[t("usdRate"), "1 USD = " + num(s.usdRate) + " " + t("iqd")], [t("defaultRetention"), num(s.retention, 2) + "%"], [t("defaultTax"), num(s.tax, 2) + "%"]]), "money")}
       ${sec(t("laborRules"), t("laborRulesHelp"), kv([[t("otStart"), num(s.otStart) + ":00"], [t("otDivisor"), t("otDivText", { d: num(s.otDiv) })]]), "labor")}
       ${sec(t("languageTheme"), t("languageThemeHelp"), `<div class="row">${LANGS.map(([k, l]) => `<button class="btn${lang() === k ? " btn-dark" : ""}" data-act="lang" data-v="${k}">${l}</button>`).join("")}<span style="width:12px"></span><button class="btn" data-act="theme">${icon("moon")}<span>${t("toggleTheme")}</span></button></div>`)}
-      ${sec(t("backup"), t("backupHelp"), `<div class="row">${store.isAdmin() ? `<a class="btn" href="/api/export">${icon("download")}<span>${t("downloadBackup")}</span></a><label class="btn btn-ghost">${icon("upload")}<span>${t("restoreBackup")}</span><input type="file" accept="application/json,.json" hidden id="restore"></label>` : `<span class="muted">${icon("lock")} ${t("adminOnly")}</span>`}</div><div class="hint mt">${t("autoBackupNote")}</div>`)}
+      ${sec(t("appSec"), t("appSecHelp"), `${pwa.standalone() ? `<div class="callout good">${icon("check")}<div>${t("appIsInstalled")}</div></div>` : `<div class="row">${btn(t("installApp"), { icon: "install", act: "install", sm: true, kind: "primary" })}</div>`}
+        <div class="row mt">${btn(t("reloadApp"), { icon: "refresh", act: "reload", sm: true, kind: "ghost" })}</div><div class="hint mt">${t("offlineNote")}</div>`)}
+      ${sec(t("backup"), t("backupHelp"), `<div class="row">${store.isAdmin() ? `<a class="btn" href="/api/export" download>${icon("download")}<span>${t("downloadBackup")}</span></a><label class="btn btn-ghost">${icon("upload")}<span>${t("restoreBackup")}</span><input type="file" accept="application/json,.json" hidden id="restore"></label>` : `<span class="muted">${icon("lock")} ${t("adminOnly")}</span>`}</div><div class="hint mt">${t("autoBackupNote")}</div>`)}
       ${sec(t("account"), t("accountHelp"), `<div class="row" style="gap:14px">${avatar(me.name || me.username, "lg")}<div><b>${esc(me.name || me.username)}</b><div class="muted"><span dir="ltr">@${esc(me.username)}</span> · ${roleLabel(me)}</div></div></div>
         <div class="row mt">${me.id && me.id !== "owner" && me.id !== "viewer" ? btn(t("changePassword"), { icon: "key", act: "password", sm: true }) : ""}${store.isAdmin() ? btn(t("manageUsers"), { icon: "shield", href: "#/users", sm: true }) + btn(t("activity"), { icon: "activity", href: "#/activity", sm: true, kind: "ghost" }) : ""}${btn(t("logout"), { icon: "logout", act: "logout", sm: true, kind: "ghost", cls: "btn-danger-text" })}</div>
         ${me.id === "owner" ? `<div class="hint mt">${t("ownerPasswordHelp")}</div>` : ""}`)}
@@ -49,6 +52,8 @@ export default {
   },
   actions: {
     password: () => passwordDialog(),
+    install: () => pwa.install(),
+    reload: () => location.reload(),
     logout: () => store.logout(),
     company: () => openForm({
       title: t("company"), value: store.settings(),
