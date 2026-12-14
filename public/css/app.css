@@ -495,6 +495,22 @@ a.li:hover .li-t { color: var(--link); }
 .dproj-note div div { color: var(--ink-3); white-space: pre-wrap; }
 .dproj-by { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
 .dproj-by .ic { width: 13px; height: 13px; }
+.li.acc { align-items: flex-start; gap: 10px; border-radius: 10px; padding-inline: 8px; margin-inline: -8px; }
+.li.acc.on { background: var(--brand-soft); }
+.li.acc .li-ic { border: 0; cursor: pointer; }
+.acc-b { border: 0; background: none; padding: 0; text-align: start; cursor: pointer; color: inherit; font: inherit; }
+.acc-m { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.acc-m b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.acc-v { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.acc-v small { font-size: 11px; color: var(--ink-3); font-weight: 600; }
+.acc-v b { font-size: 15px; font-variant-numeric: tabular-nums; }
+/* daily log: table beside the accounts; on narrow screens the accounts come first */
+.daily-grid { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "main acc" "main side"; }
+.dg-main { grid-area: main; min-width: 0; }
+.dg-acc { grid-area: acc; min-width: 0; }
+.dg-side { grid-area: side; min-width: 0; }
+.dg-side > .mt:first-child { margin-top: 0; }
+@media (max-width: 1180px) { .daily-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "acc" "main" "side"; } }
 .dempty { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--ink-3); flex-wrap: wrap; }
 .dempty > .ic { width: 26px; height: 26px; flex: none; }
 .dempty > div { flex: 1; min-width: 200px; display: flex; flex-direction: column; }

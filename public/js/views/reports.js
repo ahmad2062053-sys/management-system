@@ -132,12 +132,12 @@ function run(key, s) {
       });
     }
     case "payables": {
-      const d = C.driverAccounts().filter((a) => a.balance > 0), sp = C.supplierAccounts().filter((a) => a.balance > 0), st = C.payroll().filter((a) => a.balance > 0);
-      const rows = d.map((a) => [t("driver"), esc(a.name), num(a.balance)]).concat(sp.map((a) => [t("supplier"), esc(a.name), num(a.balance)])).concat(st.map((a) => [t("staffMember"), esc(a.name), num(a.balance)]));
-      const tot = sum(d, (a) => a.balance) + sum(sp, (a) => a.balance) + sum(st, (a) => a.balance);
+      const d = C.driverAccounts().filter((a) => a.balance > 0), sp = C.supplierAccounts().filter((a) => a.balance > 0), st = C.payroll().filter((a) => a.balance > 0), ma = C.masulAccounts().filter((a) => a.balance > 0);
+      const rows = d.map((a) => [t("driver"), esc(a.name), num(a.balance)]).concat(ma.map((a) => [t("inCharge"), esc(a.name), num(a.balance)])).concat(sp.map((a) => [t("supplier"), esc(a.name), num(a.balance)])).concat(st.map((a) => [t("staffMember"), esc(a.name), num(a.balance)]));
+      const tot = sum(d, (a) => a.balance) + sum(ma, (a) => a.balance) + sum(sp, (a) => a.balance) + sum(st, (a) => a.balance);
       return R({
         title: t("rpPayables"), subtitle: t("allTime"),
-        blocks: [{ cols: [{ label: t("type") }, { label: t("name") }, { label: t("remaining"), cls: "num" }], rows, foot: [t("total"), "", money(tot)] }, { totals: [[t("drivers"), money(sum(d, (a) => a.balance))], [t("suppliers"), money(sum(sp, (a) => a.balance))], [t("staff"), money(sum(st, (a) => a.balance))], [t("weOwe"), money(tot), true]] }],
+        blocks: [{ cols: [{ label: t("type") }, { label: t("name") }, { label: t("remaining"), cls: "num" }], rows, foot: [t("total"), "", money(tot)] }, { totals: [[t("drivers"), money(sum(d, (a) => a.balance))], [t("peopleInCharge"), money(sum(ma, (a) => a.balance))], [t("suppliers"), money(sum(sp, (a) => a.balance))], [t("staff"), money(sum(st, (a) => a.balance))], [t("weOwe"), money(tot), true]] }],
         filename: "payables",
       });
     }

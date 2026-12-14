@@ -105,6 +105,7 @@ function ledger(p, from, to, type) {
   const f = (x) => inRange(x.date || "", from, to);
   const rows = [];
   if (!type || type === "haul") C.projectLoads(p.id).filter(f).forEach((l) => rows.push({ id: l.id, col: "loads", date: l.date, type: "haul", text: t("haulOf", { d: l.driver || "", m: L.matLabel(l.material) }), sub: (l.unit === "meter" ? num(l.qty, 2) : tonnes(l.qty)) + " " + L.loadUnit(l.unit) + (l.wasl ? " · #" + l.wasl : ""), v: C.loadCost(l), createdAt: l.createdAt }));
+  if (!type || type === "haul") C.projectDaily(p.id).filter(f).filter((d) => C.dailyCost(d)).forEach((d) => rows.push({ id: d.id, col: "daily", date: d.date, type: "haul", text: (d.masul || t("dailyReport")) + (d.material ? " · " + L.matLabel(d.material) : ""), sub: (d.unit === "meter" ? num(d.qty, 2) : tonnes(d.qty)) + " " + L.loadUnit(d.unit) + (d.price ? " × " + num(d.price) : ""), v: C.dailyCost(d), createdAt: d.createdAt }));
   if (!type || type === "labor") C.projectWork(p.id).filter(f).forEach((w) => rows.push({ id: w.id, col: "work", date: w.date, type: "labor", text: w.name || C.nameOf("staff", w.staff), sub: num(C.share(w), 2) + " " + t("dayWord") + (w.ot ? " + " + num(w.ot, 1) + " " + t("otHoursShort") : ""), v: C.workCost(w), createdAt: w.createdAt }));
   if (!type || type === "equip") C.projectEquse(p.id).filter(f).forEach((u) => rows.push({ id: u.id, col: "equse", date: u.date, type: "equip", text: C.nameOf("equipment", u.equipment), sub: num(u.qty, 2) + " × " + money(u.rate, u.cur), v: C.equCost(u), createdAt: u.createdAt }));
   C.projectExp(p.id).filter(f).forEach((e) => { if (!type || type === e.cat) rows.push({ id: e.id, col: "expenses", date: e.date, type: e.cat || "other", text: L.expDesc(e) || L.catLabel(e.cat), sub: C.nameOf("suppliers", e.supplier), v: C.expCost(e), createdAt: e.createdAt }); });
@@ -162,9 +163,11 @@ function dailyTab(p, s) {
         { label: t("loadCount"), cls: "num", get: (d) => num(d.count) },
         { label: t("material"), get: (d) => esc(L.matLabel(d.material)) },
         { label: t("quantity"), cls: "num", get: (d) => (d.qty ? (d.unit === "meter" ? num(d.qty, 2) : tonnes(d.qty)) + " " + L.loadUnit(d.unit) : "") },
+        { label: t("dailyPrice"), cls: "num", get: (d) => (d.price ? num(d.price) : "") },
+        { label: t("dailyAmount"), cls: "num", get: (d) => (C.dailyCost(d) ? `<b>${num(C.dailyCost(d))}</b>` : "") },
         { label: t("dailyNote"), get: (d) => `<span class="t-sub">${esc(d.note || "")}</span>` },
       ],
-      foot: [t("total"), "", num(sum(rows, (d) => d.count)), "", "", ""],
+      foot: [t("total"), "", num(sum(rows, (d) => d.count)), "", "", "", money(sum(rows, C.dailyCost)), ""],
       empty: empty({ ic: "daily", title: t("noDailyYet"), action: store.canEdit() ? btn(t("addDaily"), { kind: "primary", icon: "plus", act: "addDaily" }) : "" }),
     });
 }
@@ -346,6 +349,7 @@ export default {
       if (!r) return;
       if (r.col === "loads") P.loadForm(store.get("loads", r.id));
       else if (r.col === "equse") P.equseForm(store.get("equse", r.id));
+      else if (r.col === "daily") P.dailyForm(store.get("daily", r.id));
       else if (r.col === "expenses") P.expenseForm(store.get("expenses", r.id));
       else if (r.col === "work") { const w = store.get("work", r.id); location.hash = "#/staff/attendance/" + (w ? w.date : ""); }
     },

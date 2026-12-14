@@ -31,6 +31,8 @@ export function alerts(projects = store.list("projects")) {
   if (drv.length) out.push(["info", "driver", t("alertDriversOwed", { n: drv.length, v: money(sum(drv, (a) => a.balance)) }), "#/drivers"]);
   const stf = C.payroll().filter((a) => a.balance > 0);
   if (stf.length) out.push(["info", "users", t("alertStaffOwed", { n: stf.length, v: money(sum(stf, (a) => a.balance)) }), "#/staff/payroll"]);
+  const mas = C.masulAccounts().filter((a) => a.balance > 0);
+  if (mas.length) out.push(["info", "hat", t("alertMasulsOwed", { n: mas.length, v: money(sum(mas, (a) => a.balance)) }), "#/daily"]);
   const sup = C.supplierAccounts().filter((a) => a.balance > 0);
   if (sup.length) out.push(["info", "supplier", t("alertSuppliersOwed", { n: sup.length, v: money(sum(sup, (a) => a.balance)) }), "#/suppliers"]);
   return out;
@@ -44,18 +46,18 @@ function dayPanel(s) {
   const grp = (pid) => (by[pid || ""] = by[pid || ""] || { pid: pid || "", loads: [], work: [], equse: [], exps: [], daily: [], who: new Set() });
   const take = (col, key) => store.list(col).filter(on).forEach((x) => { const g = grp(x.project); g[key].push(x); const w = x.createdBy || x.updatedBy; if (w) g.who.add(w); });
   take("loads", "loads"); take("work", "work"); take("equse", "equse"); take("expenses", "exps"); take("daily", "daily");
-  const groups = Object.values(by).map((g) => Object.assign(g, { cost: sum(g.loads, C.loadCost) + sum(g.work, C.workCost) + sum(g.equse, C.equCost) + sum(g.exps, C.expCost) }))
+  const groups = Object.values(by).map((g) => Object.assign(g, { cost: sum(g.loads, C.loadCost) + sum(g.daily, C.dailyCost) + sum(g.work, C.workCost) + sum(g.equse, C.equCost) + sum(g.exps, C.expCost) }))
     .sort((a, b) => (a.pid === "") - (b.pid === "") || b.cost - a.cost);
   const all = (k) => groups.flatMap((g) => g[k]);
   const L_ = all("loads"), W = all("work"), U = all("equse"), X = all("exps"), D = all("daily");
-  const tn = sum(L_.filter((l) => l.unit !== "meter"), (l) => l.qty);
+  const tn = sum(L_.filter((l) => l.unit !== "meter"), (l) => l.qty) + sum(D.filter((x) => x.unit !== "meter"), (x) => Number(x.qty) || 0);
   const staffN = new Set(W.map((w) => w.staff)).size, otH = sum(W, (w) => Number(w.ot) || 0);
   const machN = new Set(U.map((u) => u.equipment)).size;
   const sep = lang() === "en" ? ", " : "، ";
   const loadsTxt = (n) => num(n) + " " + t(n === 1 ? "loadWord1" : "loadsWord");
   const tile = (ic, label, value, sub, tone) => `<div class="dsum-i"><span class="dsum-ic ${tone}">${icon(ic)}</span><div class="dsum-b"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
   const tiles = `<div class="dsum">
-    ${tile("truck", t("loads"), num(L_.length || sum(D, (x) => Number(x.count) || 0)), tn ? tonnes(tn) + " " + t("u_tonneShort") : "", "info")}
+    ${tile("truck", t("loads"), num(L_.length + sum(D, (x) => Number(x.count) || 0)), tn ? tonnes(tn) + " " + t("u_tonneShort") : "", "info")}
     ${tile("users", t("staff"), num(staffN), otH ? num(otH, 1) + " " + t("otHoursShort") : "", "good")}
     ${tile("equipment", t("equipment"), num(machN), U.length ? compact(sum(U, C.equCost)) : "", "")}
     ${tile("receipt", t("dayExpenses"), compact(sum(X, C.expCost)), X.length ? t("nItems", { n: X.length }) : "", "warn")}
@@ -74,7 +76,7 @@ function dayPanel(s) {
       meals.length ? chip("meal", Array.from(new Set(meals.map((m) => t("meal_" + m.meal)))).join(" + ") + " · " + compact(sum(meals, C.expCost))) : "",
       other.length ? chip("receipt", t("expenses") + " · " + compact(sum(other, C.expCost)), other.map((x) => L.expDesc(x) + ": " + money(x.amount, x.cur)).join("\n")) : "",
     ].join("");
-    const notes = g.daily.map((x) => `<div class="dproj-note">${icon("daily")}<div><b><bdi>${esc(x.masul || t("dailyReport"))}</bdi></b> · ${loadsTxt(Number(x.count) || 0)}${x.workers ? " · " + t("nStaff", { n: x.workers }) : ""}${x.note ? `<div>${esc(x.note)}</div>` : ""}</div></div>`).join("");
+    const notes = g.daily.map((x) => `<div class="dproj-note">${icon("daily")}<div><b><bdi>${esc(x.masul || t("dailyReport"))}</bdi></b>${x.count ? " · " + loadsTxt(Number(x.count)) : ""}${x.qty ? ` · <span class="nowrap">${x.unit === "meter" ? num(x.qty, 2) + " " + t("u_meterShort") : tonnes(x.qty) + " " + t("u_tonneShort")}</span>` : ""}${C.dailyCost(x) ? ` · <span class="nowrap">${compact(C.dailyCost(x))}</span>` : ""}${x.workers ? " · " + t("nStaff", { n: x.workers }) : ""}${x.note ? `<div>${esc(x.note)}</div>` : ""}</div></div>`).join("");
     const name = g.pid ? esc(C.projectName(g.pid)) : t("overheadShort");
     return `<div class="dproj-i">
       <a class="dproj-h" ${g.pid ? `href="#/project/${esc(g.pid)}"` : `href="#/expenses"`}><span class="li-ic">${icon(g.pid ? "road" : "receipt")}</span><b>${name}</b><span class="grow"></span><span class="dproj-c" data-tip="${esc(t("dayCost") + ": " + money(g.cost))}">${compact(g.cost)}</span></a>
@@ -119,7 +121,7 @@ function recent() {
   add("expenses", "receipt", (e) => L.expDesc(e) || L.catLabel(e.cat), (e) => fmtDate(e.date) + " · " + (e.project ? C.projectName(e.project) : t("overheadGeneral")), (e) => money(e.amount, e.cur), () => "#/expenses");
   add("payments", "wallet", (p) => t("actDriverPay", { d: p.driver }), (p) => fmtDate(p.date), (p) => money(p.amount), (p) => "#/driver/" + encodeURIComponent(p.driver));
   add("receipts", "inbox", (r) => t("actReceipt", { p: C.projectName(r.project) }), (r) => fmtDate(r.date), (r) => money(r.amount, r.cur), () => "#/invoices/receipts");
-  add("daily", "daily", (d) => t("actDaily", { m: d.masul || "", p: C.projectName(d.project) }), (d) => fmtDate(d.date), (d) => num(d.count) + " " + t("loadsWord"), () => "#/daily");
+  add("daily", "daily", (d) => t("actDaily", { m: d.masul || "", p: C.projectName(d.project) }), (d) => fmtDate(d.date), (d) => (C.dailyCost(d) ? money(C.dailyCost(d)) : num(d.count) + " " + t("loadsWord")), () => "#/daily");
   add("invoices", "invoice", (i) => t("actCert", { no: i.no || "", p: C.projectName(i.project) }), (i) => fmtDate(i.date), (i) => money(i.amount, (store.get("projects", i.project) || {}).cur), () => "#/invoices");
   return rows.sort((a, b) => b.at - a.at).slice(0, 8);
 }
@@ -140,7 +142,7 @@ export default {
     const receivable = sum(money_, (m) => m.receivable);
     const received = sum(store.list("receipts").filter((r) => (!from || r.date >= from) && (!to || r.date <= to)), (r) => C.toIQD(r.amount, r.cur || (store.get("projects", r.project) || {}).cur));
     const contractActive = sum(active, (p) => C.contract(p).iqd);
-    const owed = sum(C.driverAccounts(), (a) => Math.max(0, a.balance)) + sum(C.supplierAccounts(), (a) => Math.max(0, a.balance)) + sum(C.payroll(), (a) => Math.max(0, a.balance));
+    const owed = sum(C.driverAccounts(), (a) => Math.max(0, a.balance)) + sum(C.supplierAccounts(), (a) => Math.max(0, a.balance)) + sum(C.payroll(), (a) => Math.max(0, a.balance)) + sum(C.masulAccounts(), (a) => Math.max(0, a.balance));
 
     if (!projects.length) {
       return `<div class="page-h"><div><h1>${t("welcome")}${st.company ? " · " + esc(st.company) : ""}</h1><div class="page-sub">${t("welcomeSub")}</div></div></div>

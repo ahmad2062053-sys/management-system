@@ -27,6 +27,14 @@ export function parseQty(s) {
   return isFinite(v) ? v : NaN;
 }
 
+// Tonnes are written with the kilograms after a comma or a space: "400,000" and "400 000" are 400 t,
+// "1 000 000" is 1000 t. Plain digits are whole tonnes.
+export function parseTon(s) {
+  const x = nd(s).trim();
+  if (!/[,.]/.test(x)) { const m = x.match(/^(\d[\d\s]*?)\s+(\d{3})$/); if (m) return parseFloat(m[1].replace(/\s/g, "") + "." + m[2]); }
+  return parseQty(x);
+}
+
 export const num = (n, d = 0) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 export const fixed = (n, d) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 export const pct = (n) => (isFinite(n) ? Math.round(n * 100) : 0) + "%";
@@ -49,7 +57,8 @@ export function compact(n, cur = "IQD") {
   return cur === "USD" ? "$" + txt : txt;
 }
 // Tonnes with 3 decimals, comma as the decimal mark (as written on the wasl)
-export const tonnes = (n) => (Number(n) ? fixed(n, 3).replace(/,/g, " ").replace(".", ",") : "0");
+// "1 000,000": the groups are joined by no-break spaces so the number stays in one piece inside right-to-left text
+export const tonnes = (n) => (Number(n) ? fixed(n, 3).replace(/,/g, "\u00a0").replace(".", ",") : "0");
 export const qty = (n, unit) => (unit === "tonne" ? tonnes(n) : num(n, 2));
 
 // ---------- dates (stored as YYYY-MM-DD, shown as dd/mm/yyyy) ----------

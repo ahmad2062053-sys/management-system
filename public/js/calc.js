@@ -21,6 +21,7 @@ function index() {
     work: by(store.list("work"), "project"),
     equse: by(store.list("equse"), "project"),
     exp: by(store.list("expenses"), "project"),
+    daily: by(store.list("daily"), "project"),
     boq: by(store.list("boq"), "project"),
     prog: by(store.list("progress"), "project"),
     inv: by(store.list("invoices"), "project"),
@@ -32,6 +33,7 @@ export const projectLoads = (pid) => index().loads[pid] || [];
 export const projectWork = (pid) => index().work[pid] || [];
 export const projectEquse = (pid) => index().equse[pid] || [];
 export const projectExp = (pid) => index().exp[pid] || [];
+export const projectDaily = (pid) => index().daily[pid] || [];
 export const projectBoq = (pid) => (index().boq[pid] || []).slice().sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, { numeric: true }) || (a.createdAt || 0) - (b.createdAt || 0));
 export const projectProg = (pid) => index().prog[pid] || [];
 export const projectInv = (pid) => index().inv[pid] || [];
@@ -45,6 +47,8 @@ export const workOT = (w) => Math.round((Number(w.wage) || 0) / (Number(cfg().ot
 export const workCost = (w) => workBase(w) + workOT(w);
 export const equCost = (u) => Math.round(toIQD((Number(u.qty) || 0) * (Number(u.rate) || 0), u.cur));
 export const expCost = (e) => Math.round(toIQD(e.amount, e.cur));
+// a daily report's haulage cost (loads brought by a person in charge): the amount, or quantity × price
+export const dailyCost = (d) => Math.round(d.amount !== "" && d.amount != null ? Number(d.amount) || 0 : (Number(d.qty) || 0) * (Number(d.price) || 0));
 export const isActive = (p) => p.active !== false;
 
 // ---------- project contract & progress ----------
@@ -93,7 +97,7 @@ export function earnedByMonth(p) {
 // ---------- costs ----------
 export function projectCosts(pid, from, to) {
   const f = (x) => inRange(x.date || "", from, to);
-  const haul = sum(projectLoads(pid).filter(f), loadCost);
+  const haul = sum(projectLoads(pid).filter(f), loadCost) + sum(projectDaily(pid).filter(f), dailyCost);
   const labor = sum(projectWork(pid).filter(f), workCost);
   const equip = sum(projectEquse(pid).filter(f), equCost);
   const cats = {};
@@ -104,7 +108,7 @@ export function projectCosts(pid, from, to) {
 // Company-wide costs (projects + general overhead) in a range
 export function allCosts(from, to) {
   const f = (x) => inRange(x.date || "", from, to);
-  const haul = sum(store.list("loads").filter(f), loadCost);
+  const haul = sum(store.list("loads").filter(f), loadCost) + sum(store.list("daily").filter(f), dailyCost);
   const labor = sum(store.list("work").filter(f), workCost);
   const equip = sum(store.list("equse").filter(f), equCost);
   const cats = {};
@@ -128,6 +132,7 @@ export function costsByMonth(pid) {
   const out = {}, add = (d, v) => { const k = monthKey(d); if (k) out[k] = (out[k] || 0) + v; };
   const pick = (col, key) => (pid ? (index()[key][pid] || []) : store.list(col));
   pick("loads", "loads").forEach((l) => add(l.date, loadCost(l)));
+  pick("daily", "daily").forEach((d) => add(d.date, dailyCost(d)));
   pick("work", "work").forEach((w) => add(w.date, workCost(w)));
   pick("equse", "equse").forEach((u) => add(u.date, equCost(u)));
   pick("expenses", "exp").forEach((e) => add(e.date, expCost(e)));
@@ -225,6 +230,22 @@ export function payroll({ from, to, staff, project } = {}) {
     else m[p.staff].paid += v;
   });
   return Object.values(m).map((a) => Object.assign(a, { balance: a.total - a.paid }));
+}
+
+// ---------- people in charge of drivers (masul): what they brought, what we owe them ----------
+export function masulAccounts({ project, from, to } = {}) {
+  const m = {};
+  const get = (name) => (m[name] = m[name] || { name, n: 0, t: 0, mt: 0, days: new Set(), due: 0, paid: 0, last: "" });
+  store.list("masuls").forEach((x) => { if (x.name) get(x.name).reg = x; });
+  store.list("daily").forEach((d) => {
+    if (!d.masul || (project && d.project !== project) || !inRange(d.date, from, to)) return;
+    const a = get(d.masul);
+    a.n += Number(d.count) || 0; a.days.add(d.date); a.due += dailyCost(d);
+    if (d.unit === "meter") a.mt += Number(d.qty) || 0; else a.t += Number(d.qty) || 0;
+    if (d.date > a.last) a.last = d.date;
+  });
+  store.list("masulpay").forEach((p) => { if (p.masul && (!project || !p.project || p.project === project) && inRange(p.date, from, to)) get(p.masul).paid += Number(p.amount) || 0; });
+  return Object.values(m).map((a) => Object.assign(a, { balance: a.due - a.paid }));
 }
 
 // ---------- suppliers ----------

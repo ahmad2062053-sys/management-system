@@ -111,6 +111,8 @@ export function loadTotals(rows) {
 export function dailyForm(d = {}) {
   const id = d.id;
   const ms = store.list("masuls").map((m) => m.name).filter(Boolean).sort();
+  const unitTxt = (u) => t(u === "meter" ? "u_meterShort" : "u_tonneShort");
+  const qtyTxt = (v) => (v.unit === "meter" ? num(v.qty, 2) : tonnes(v.qty));
   openForm({
     title: id ? t("editDaily") : t("newDaily"),
     value: Object.assign({ date: todayISO(), unit: "tonne" }, d),
@@ -118,17 +120,53 @@ export function dailyForm(d = {}) {
       { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, d.project) },
       { k: "date", label: t("date"), type: "date", req: true },
       { k: "masul", label: t("inCharge"), type: "select", req: true, opts: keepOpt(ms.map((x) => [x, x]), d.masul) },
-      { k: "count", label: t("loadCount"), type: "int", req: true },
-      { k: "material", label: t("material"), type: "select", opts: keepOpt(L.matOpts(), d.material) },
       { k: "unit", label: t("unit"), type: "select", opts: L.loadUnitOpts(), blank: false },
-      { k: "qty", label: t("quantity"), type: "qty", comma: true, hint: t("qtyHint") },
+      { k: "material", label: t("material"), type: "select", opts: keepOpt(L.matOpts(), d.material) },
+      { k: "count", label: t("loadCount"), type: "int" },
+      { k: "perLoad", label: t("perLoad"), type: "qty", hint: t("perLoadHint"), show: (v) => v.unit === "meter" },
+      { k: "qty", label: t("quantity"), type: "qty", comma: true, hint: t("dailyQtyHint") },
+      { k: "price", label: t("dailyPrice"), type: "money" },
+      { k: "amount", label: t("dailyAmount"), type: "money", hint: t("dailyAmountHint") },
       { k: "workers", label: t("workersOnSite"), type: "int" },
       { k: "note", label: t("dailyNote"), type: "textarea", span: 2, ph: t("dailyNotePh") },
     ],
+    onInput: (v, root, key) => {
+      let changed = false;
+      if (v.unit === "meter" && ["count", "perLoad", "unit"].includes(key) && v.count !== "" && v.perLoad !== "") {
+        v.qty = Math.round(v.count * v.perLoad * 100) / 100; setField(root, "qty", v.qty, "qty"); changed = true;
+      }
+      if (["qty", "price", "count", "perLoad", "unit"].includes(key) && v.qty !== "" && v.price !== "") { setField(root, "amount", Math.round(v.qty * v.price), "money"); changed = true; }
+      else if (key === "price" && v.price === "" && v.amount !== "") { setField(root, "amount", "", "money"); changed = true; }
+      return changed;
+    },
+    preview: (v) => (v.qty ? pv([[t("quantity"), qtyTxt(v) + " " + unitTxt(v.unit)]].concat(v.price ? [[qtyTxt(v) + " " + unitTxt(v.unit) + " × " + num(v.price), money(v.amount !== "" ? v.amount : v.qty * v.price), "total"]] : [])) : ""),
     onSubmit: save("daily", id),
-    saveNew: (v) => ({ project: v.project, date: v.date, material: v.material, unit: v.unit }),
+    saveNew: (v) => ({ project: v.project, date: v.date, masul: v.masul, material: v.material, unit: v.unit, perLoad: v.perLoad, price: v.price }),
     onDelete: remover("daily", id),
     note: !ms.length ? t("addInChargeFirst") : "",
+  });
+}
+export function masulPayForm(p = {}) {
+  const id = p.id;
+  const ms = store.list("masuls").map((m) => m.name).filter(Boolean).sort();
+  openForm({
+    title: id ? t("editPayment") : t("payMasul"),
+    value: Object.assign({ date: todayISO(), method: "cash" }, p),
+    fields: [
+      { k: "masul", label: t("inCharge"), type: "select", req: true, opts: keepOpt(ms.map((x) => [x, x]), p.masul) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "amount", label: t("amountIQD"), type: "money", req: true },
+      { k: "project", label: t("project"), type: "select", opts: C.projectOpts(false), blank: t("allProjects") },
+      { k: "method", label: t("payMethod"), type: "select", opts: L.payMethodOpts(), blank: false },
+      { k: "note", label: t("note") },
+    ],
+    preview: (v) => {
+      if (!v.masul) return "";
+      const a = C.masulAccounts().find((x) => x.name === v.masul);
+      return a ? pv([[t("totalDue"), money(a.due)], [t("paid"), money(a.paid)], [t("remaining"), money(a.balance), "total"]]) : "";
+    },
+    onSubmit: save("masulpay", id),
+    onDelete: remover("masulpay", id),
   });
 }
 

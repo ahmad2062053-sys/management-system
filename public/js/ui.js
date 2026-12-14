@@ -1,7 +1,7 @@
 // UI kit: buttons, cards, tables, dialogs, forms, filters, toasts, tooltips.
 import { t, lang } from "./i18n.js";
 import { icon } from "./icons.js";
-import { esc, fmtDate, parseDate, parseMoney, parseQty, num, $, $$, todayISO, nd, maskDate, fmtWhen } from "./util.js";
+import { esc, fmtDate, parseDate, parseMoney, parseQty, parseTon, num, $, $$, todayISO, nd, maskDate, fmtWhen } from "./util.js";
 import * as store from "./store.js";
 
 export { icon };
@@ -280,7 +280,7 @@ function readFields(root, fields) {
     if (!el) return;
     let v = rawVal(el, f);
     if (f.type === "money") v = v === "" ? "" : parseMoney(v);
-    else if (f.type === "qty" || f.type === "pct" || f.type === "int") v = v === "" ? "" : parseQty(v);
+    else if (f.type === "qty" || f.type === "pct" || f.type === "int") v = v === "" ? "" : f.comma ? parseTon(v) : parseQty(v);
     else if (f.type === "date") v = v === "" ? "" : parseDate(v);
     vals[f.k] = v;
   });
@@ -384,7 +384,7 @@ function readFieldsLoose(root, fields) {
     if (!el) return;
     let v = rawVal(el, f);
     if (f.type === "money") v = v === "" ? "" : parseMoney(v);
-    else if (f.type === "qty" || f.type === "pct" || f.type === "int") v = v === "" ? "" : parseQty(v);
+    else if (f.type === "qty" || f.type === "pct" || f.type === "int") v = v === "" ? "" : f.comma ? parseTon(v) : parseQty(v);
     else if (f.type === "date") v = parseDate(v);
     if (typeof v === "number" && isNaN(v)) v = "";
     vals[f.k] = v;
