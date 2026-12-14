@@ -1,11 +1,11 @@
 // Dashboard: company overview for the owner.
-import { t } from "../i18n.js";
+import { t, lang } from "../i18n.js";
 import * as store from "../store.js";
 import * as C from "../calc.js";
 import * as L from "../lists.js";
 import { kpi, card, seg, progress, empty, icon, badge, btn } from "../ui.js";
-import { columns, hbars, legend, spark } from "../charts.js";
-import { esc, money, compact, num, pct, fmtDate, todayISO, periodRange, lastMonths, monthLabel, sum, tonnes, diffDays } from "../util.js";
+import { columns, legend, spark, stackRows } from "../charts.js";
+import { esc, money, compact, num, pct, fmtDate, todayISO, periodRange, lastMonths, monthLabel, sum, tonnes, diffDays, addDays } from "../util.js";
 import { projStatus } from "../parts.js";
 
 const greet = () => { const h = new Date().getHours(); return h >= 4 && h < 12 ? "goodMorning" : h >= 12 && h < 17 ? "goodAfternoon" : "goodEvening"; };
@@ -36,11 +36,87 @@ export function alerts(projects = store.list("projects")) {
   return out;
 }
 
+// ---------- what was done on a day, project by project ----------
+function dayPanel(s) {
+  const yday = s.day === "yesterday", d = yday ? addDays(todayISO(), -1) : todayISO();
+  const on = (x) => x.date === d;
+  const by = {};
+  const grp = (pid) => (by[pid || ""] = by[pid || ""] || { pid: pid || "", loads: [], work: [], equse: [], exps: [], daily: [], who: new Set() });
+  const take = (col, key) => store.list(col).filter(on).forEach((x) => { const g = grp(x.project); g[key].push(x); const w = x.createdBy || x.updatedBy; if (w) g.who.add(w); });
+  take("loads", "loads"); take("work", "work"); take("equse", "equse"); take("expenses", "exps"); take("daily", "daily");
+  const groups = Object.values(by).map((g) => Object.assign(g, { cost: sum(g.loads, C.loadCost) + sum(g.work, C.workCost) + sum(g.equse, C.equCost) + sum(g.exps, C.expCost) }))
+    .sort((a, b) => (a.pid === "") - (b.pid === "") || b.cost - a.cost);
+  const all = (k) => groups.flatMap((g) => g[k]);
+  const L_ = all("loads"), W = all("work"), U = all("equse"), X = all("exps"), D = all("daily");
+  const tn = sum(L_.filter((l) => l.unit !== "meter"), (l) => l.qty);
+  const staffN = new Set(W.map((w) => w.staff)).size, otH = sum(W, (w) => Number(w.ot) || 0);
+  const machN = new Set(U.map((u) => u.equipment)).size;
+  const sep = lang() === "en" ? ", " : "، ";
+  const loadsTxt = (n) => num(n) + " " + t(n === 1 ? "loadWord1" : "loadsWord");
+  const tile = (ic, label, value, sub, tone) => `<div class="dsum-i"><span class="dsum-ic ${tone}">${icon(ic)}</span><div class="dsum-b"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div></div>`;
+  const tiles = `<div class="dsum">
+    ${tile("truck", t("loads"), num(L_.length || sum(D, (x) => Number(x.count) || 0)), tn ? tonnes(tn) + " " + t("u_tonneShort") : "", "info")}
+    ${tile("users", t("staff"), num(staffN), otH ? num(otH, 1) + " " + t("otHoursShort") : "", "good")}
+    ${tile("equipment", t("equipment"), num(machN), U.length ? compact(sum(U, C.equCost)) : "", "")}
+    ${tile("receipt", t("dayExpenses"), compact(sum(X, C.expCost)), X.length ? t("nItems", { n: X.length }) : "", "warn")}
+    ${tile("money", t("dayTotalCost"), compact(sum(groups, (g) => g.cost)), "", "brand")}
+  </div>`;
+  const chip = (ic, text, tip) => `<span class="chip"${tip ? ` data-tip="${esc(tip)}"` : ""}>${icon(ic)}<span>${text}</span></span>`;
+  const body = groups.length ? `<div class="dproj">${groups.map((g) => {
+    const gt = sum(g.loads.filter((l) => l.unit !== "meter"), (l) => l.qty);
+    const sn = new Set(g.work.map((w) => w.staff)).size, oh = sum(g.work, (w) => Number(w.ot) || 0);
+    const machines = Array.from(new Set(g.equse.map((u) => C.nameOf("equipment", u.equipment)).filter(Boolean)));
+    const meals = g.exps.filter((x) => x.meal), other = g.exps.filter((x) => !x.meal);
+    const chips = [
+      g.loads.length ? chip("truck", loadsTxt(g.loads.length) + (gt ? " · " + tonnes(gt) + " " + t("u_tonneShort") : ""), Array.from(new Set(g.loads.map((l) => L.matLabel(l.material)))).join(sep)) : "",
+      sn ? chip("users", t("nStaff", { n: sn }) + (oh ? " · " + num(oh, 1) + " " + t("otHoursShort") : ""), g.work.map((w) => w.name).filter(Boolean).join(sep)) : "",
+      machines.length ? chip("equipment", machines.map(esc).join(sep)) : "",
+      meals.length ? chip("meal", Array.from(new Set(meals.map((m) => t("meal_" + m.meal)))).join(" + ") + " · " + compact(sum(meals, C.expCost))) : "",
+      other.length ? chip("receipt", t("expenses") + " · " + compact(sum(other, C.expCost)), other.map((x) => L.expDesc(x) + ": " + money(x.amount, x.cur)).join("\n")) : "",
+    ].join("");
+    const notes = g.daily.map((x) => `<div class="dproj-note">${icon("daily")}<div><b><bdi>${esc(x.masul || t("dailyReport"))}</bdi></b> · ${loadsTxt(Number(x.count) || 0)}${x.workers ? " · " + t("nStaff", { n: x.workers }) : ""}${x.note ? `<div>${esc(x.note)}</div>` : ""}</div></div>`).join("");
+    const name = g.pid ? esc(C.projectName(g.pid)) : t("overheadShort");
+    return `<div class="dproj-i">
+      <a class="dproj-h" ${g.pid ? `href="#/project/${esc(g.pid)}"` : `href="#/expenses"`}><span class="li-ic">${icon(g.pid ? "road" : "receipt")}</span><b>${name}</b><span class="grow"></span><span class="dproj-c" data-tip="${esc(t("dayCost") + ": " + money(g.cost))}">${compact(g.cost)}</span></a>
+      <div class="dproj-chips">${chips}</div>${notes}
+      ${g.who.size ? `<div class="dproj-by">${icon("user")}${t("recordedBy", { u: Array.from(g.who).map((w) => `<bdi>${esc(w)}</bdi>`).join(sep) })}</div>` : ""}
+    </div>`;
+  }).join("")}</div>` : `<div class="dempty">${icon("clock")}<div><b>${t(yday ? "nothingYesterday" : "nothingToday")}</b><span>${t("nothingTodayHelp")}</span></div>${store.canEdit() && !yday ? `<button class="btn btn-primary btn-sm" data-act="quick">${icon("plus")}<span>${t("quickAdd")}</span></button>` : ""}</div>`;
+  return card(t(yday ? "yesterdayOnSite" : "todayOnSite"), tiles + body, {
+    cls: "today-card",
+    sub: `<span dir="ltr">${fmtDate(d)}</span>`,
+    actions: seg([["today", t("today")], ["yesterday", t("yesterday")]], yday ? "yesterday" : "today", "day"),
+  });
+}
+
+// ---------- costs split by project ----------
+function costsByProject(projects, from, to) {
+  const groups = L.COST_GROUPS.map(([k, color]) => ({ k, color, name: k === "haul" || k === "labor" || k === "equip" ? t("cost_" + k) : t(k === "other" ? "otherCosts" : "cat_" + k), total: 0 }));
+  const gi = Object.fromEntries(groups.map((g) => [g.k, g]));
+  const rowOf = (label, href, c, ic) => {
+    const parts = {};
+    C.breakdown(c).forEach(([k, v]) => { const g = L.costGroup(k); parts[g] = (parts[g] || 0) + v; gi[g].total += v; });
+    return { label, href, ic, total: c.total, parts };
+  };
+  const rows = projects.map((p) => rowOf(p.name, "#/project/" + p.id + "/costs", C.projectCosts(p.id, from, to), icon("road"))).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
+  // general costs: company expenses that belong to no project
+  const genExp = store.list("expenses").filter((e) => !e.project && (!from || e.date >= from) && (!to || e.date <= to));
+  if (genExp.length) {
+    const cats = {}; genExp.forEach((e) => { cats[e.cat || "other"] = (cats[e.cat || "other"] || 0) + C.expCost(e); });
+    const tot = sum(Object.values(cats));
+    if (tot > 0) rows.push(rowOf(t("overheadShort"), "#/expenses", { haul: 0, labor: 0, equip: 0, cats, total: tot }, icon("receipt")));
+  }
+  if (!rows.length) return empty({ ic: "receipt", title: t("noCostsPeriod") });
+  const used = groups.filter((g) => g.total > 0);
+  return `<div class="legend stk-legend">${used.map((g) => `<span><i style="background:var(${g.color})"></i>${esc(g.name)} <b>${compact(g.total)}</b></span>`).join("")}</div>`
+    + `<div class="mt">${stackRows(rows, used, { tipFmt: (v) => money(v) })}</div>`;
+}
+
 function recent() {
   const rows = [];
   const add = (col, ic, text, sub, v, href) => store.list(col).forEach((x) => rows.push({ at: x.updatedAt || x.createdAt || 0, ic, text: text(x), sub: sub(x), v: v(x), href: href(x) }));
   add("loads", "truck", (l) => t("actLoad", { d: l.driver || "", p: C.projectName(l.project) }), (l) => fmtDate(l.date) + " · " + L.matLabel(l.material), (l) => (l.unit === "meter" ? num(l.qty, 2) : tonnes(l.qty)) + " " + L.loadUnit(l.unit), () => "#/loads");
-  add("expenses", "receipt", (e) => e.desc || L.catLabel(e.cat), (e) => fmtDate(e.date) + " · " + (e.project ? C.projectName(e.project) : t("overheadGeneral")), (e) => money(e.amount, e.cur), () => "#/expenses");
+  add("expenses", "receipt", (e) => L.expDesc(e) || L.catLabel(e.cat), (e) => fmtDate(e.date) + " · " + (e.project ? C.projectName(e.project) : t("overheadGeneral")), (e) => money(e.amount, e.cur), () => "#/expenses");
   add("payments", "wallet", (p) => t("actDriverPay", { d: p.driver }), (p) => fmtDate(p.date), (p) => money(p.amount), (p) => "#/driver/" + encodeURIComponent(p.driver));
   add("receipts", "inbox", (r) => t("actReceipt", { p: C.projectName(r.project) }), (r) => fmtDate(r.date), (r) => money(r.amount, r.cur), () => "#/invoices/receipts");
   add("daily", "daily", (d) => t("actDaily", { m: d.masul || "", p: C.projectName(d.project) }), (d) => fmtDate(d.date), (d) => num(d.count) + " " + t("loadsWord"), () => "#/daily");
@@ -54,7 +130,7 @@ export default {
     const s = ctx.s;
     const period = s.period || "month";
     const [from, to] = period === "all" ? ["", ""] : periodRange(period);
-    const st = store.settings();
+    const st = store.settings(), today = todayISO();
     const projects = store.list("projects");
     const active = projects.filter(C.isActive);
     const costs = C.allCosts(from, to);
@@ -80,14 +156,7 @@ export default {
       series: [{ name: t("workDone"), color: "--series-1", values: months.map((k) => em[k] || 0) }, { name: t("costs"), color: "--series-2", values: months.map((k) => cm[k] || 0) }],
       tipFmt: (v) => money(v),
     });
-    const bd = C.breakdown(costs).map(([k, v]) => ({ label: L.costLabel(k), value: v, ic: icon(L.CAT_ICON[k] || "more") }));
 
-    // today on site
-    const today = todayISO();
-    const lt = store.list("loads").filter((l) => l.date === today);
-    const wt = store.list("work").filter((w) => w.date === today);
-    const dt = store.list("daily").filter((d) => d.date === today);
-    const ut = store.list("equse").filter((u) => u.date === today);
 
     const al = alerts(projects);
     const rc = recent();
@@ -98,7 +167,8 @@ export default {
       <div><h1 class="hello"><span>${t(greet())}</span>${st.company ? `<b>${esc(st.company)}</b>` : ""}</h1><div class="page-sub">${t("todayIs")} <span dir="ltr">${fmtDate(today)}</span> · ${t("nActiveProjects", { n: active.length })}</div></div>
       <div class="page-a">${seg(PERIODS(), period, "period")}</div>
     </div>
-    <div class="grid g-kpi">
+    ${dayPanel(s)}
+    <div class="grid g-kpi mt">
       ${kpi({ label: t("activeProjects"), value: num(active.length), sub: t("contractValue") + ": " + compact(contractActive), ic: "road", tone: "brand", href: "#/projects" })}
       ${kpi({ label: t("workDone"), value: compact(earned), sub: t("workDoneSub"), ic: "up", tone: "info", tip: money(earned) + "\n" + t("trend6m"), spark: spark(months.map((k) => em[k] || 0), "--series-1") })}
       ${kpi({ label: t("totalCosts"), value: compact(costs.total), sub: t("costsSub"), ic: "receipt", tone: "warn", tip: money(costs.total) + "\n" + t("trend6m"), spark: spark(months.map((k) => cm[k] || 0), "--series-2") })}
@@ -109,7 +179,7 @@ export default {
 
     <div class="grid g-2 mt">
       ${card(t("workVsCosts"), legend([{ name: t("workDone"), color: "--series-1" }, { name: t("costs"), color: "--series-2" }]) + `<div class="mt">${chart}</div>`, { sub: t("last6Months") })}
-      ${card(t("costBreakdown"), bd.length ? hbars(bd, { fmt: (v) => compact(v), color: "--series-2" }) : empty({ ic: "receipt", title: t("noCostsPeriod") }), { sub: PERIODS().find((x) => x[0] === period)[1] + " · " + money(costs.total) })}
+      ${card(t("costsByProject"), costsByProject(projects, from, to), { sub: PERIODS().find((x) => x[0] === period)[1] + " · " + money(costs.total), actions: `<span class="muted hide-m" style="font-size:12px">${t("costsByProjectHint")}</span>` })}
     </div>
 
     <div class="grid g-2 mt">
@@ -125,18 +195,13 @@ export default {
       ${card(t("alerts"), al.length ? `<div class="list">${al.slice(0, 8).map(([tone, ic, text, href]) => `<a class="li" href="${href}"><div class="li-ic ${tone}">${icon(ic)}</div><div class="li-b"><div class="li-s" style="color:var(--ink-2)">${esc(text)}</div></div></a>`).join("")}</div>` : `<div class="empty" style="border:0">${icon("ok")}<div class="empty-t">${t("allGood")}</div></div>`, { sub: al.length ? t("nItems", { n: al.length }) : "" })}
     </div>
 
-    <div class="grid g-2e mt">
-      ${card(t("todayOnSite"), `<div class="grid g-2e" style="gap:10px">
-          <div class="sum"><span>${t("loadsToday")}</span><b>${num(lt.length)}</b> <small class="muted">${tonnes(sum(lt.filter((l) => l.unit !== "meter"), (l) => l.qty))} ${t("u_tonneShort")}</small></div>
-          <div class="sum"><span>${t("workersToday")}</span><b>${num(new Set(wt.map((w) => w.staff)).size)}</b> <small class="muted">${num(sum(wt, (w) => w.ot), 1)} ${t("otHoursShort")}</small></div>
-          <div class="sum"><span>${t("dailyReports")}</span><b>${num(dt.length)}</b> <small class="muted">${num(sum(dt, (d) => d.count))} ${t("loadsWord")}</small></div>
-          <div class="sum"><span>${t("machineUse")}</span><b>${num(sum(ut, (u) => u.qty), 1)}</b> <small class="muted">${compact(sum(ut, C.equCost))}</small></div>
-        </div>`, { sub: fmtDate(today), actions: store.canEdit() ? `<button class="btn btn-ghost btn-sm" data-act="quick">${icon("plus")}<span>${t("quickAdd")}</span></button>` : "" })}
+    <div class="mt">
       ${card(t("recentActivity"), rc.length ? `<div class="list">${rc.map((r) => `<a class="li" href="${r.href}"><div class="li-ic">${icon(r.ic)}</div><div class="li-b"><div class="li-t">${esc(r.text)}</div><div class="li-s">${esc(r.sub)}</div></div><div class="li-v">${esc(r.v || "")}</div></a>`).join("")}</div>` : empty({}))}
     </div>`;
   },
   actions: {
     period: (d, ctx) => { ctx.s.period = d.v; ctx.rerender(); },
+    day: (d, ctx) => { ctx.s.day = d.v; ctx.rerender(); },
     newProject: async () => { (await import("../parts.js")).projectForm(); },
   },
 };

@@ -89,7 +89,7 @@ export default {
         title: t("supplierStatement"), subtitle: esc(sp.name),
         meta: [[t("supplierKind"), sp.kind ? t("sk_" + sp.kind) : ""], [t("phone"), esc(sp.phone || "")], [t("address"), esc(sp.address || "")]],
         blocks: [
-          { title: t("purchases"), cols: [{ label: t("date") }, { label: t("description") }, { label: t("project") }, { label: t("invoiceRef") }, { label: t("payMode") }, { label: t("amount"), cls: "num" }], rows: x.buys.map((e) => [fmtDate(e.date), esc(e.desc || ""), e.project ? esc(C.projectName(e.project)) : t("overheadGeneral"), esc(e.ref || ""), e.pay === "credit" ? t("payCredit") : t("payCash"), money(e.amount, e.cur)]), foot: [t("total"), "", "", "", "", money(x.bought)] },
+          { title: t("purchases"), cols: [{ label: t("date") }, { label: t("description") }, { label: t("project") }, { label: t("invoiceRef") }, { label: t("payMode") }, { label: t("amount"), cls: "num" }], rows: x.buys.map((e) => [fmtDate(e.date), esc(L.expDesc(e)), e.project ? esc(C.projectName(e.project)) : t("overheadGeneral"), esc(e.ref || ""), e.pay === "credit" ? t("payCredit") : t("payCash"), money(e.amount, e.cur)]), foot: [t("total"), "", "", "", "", money(x.bought)] },
           { title: t("payments"), cols: [{ label: t("date") }, { label: t("payMethod") }, { label: t("note") }, { label: t("amount"), cls: "num" }], rows: x.pays.map((p) => [fmtDate(p.date), t("pm_" + (p.method || "cash")), esc(p.note || ""), money(p.amount, p.cur)]), foot: [t("total"), "", "", money(x.paid)] },
           { totals: [[t("onCredit"), money(x.credit)], [t("paid"), money(x.paid)], [t("remaining"), money(x.balance), true]] },
         ],

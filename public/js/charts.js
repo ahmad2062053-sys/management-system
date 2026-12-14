@@ -52,3 +52,13 @@ export function spark(values, color = "--series-1") {
   const max = Math.max(1, ...values.map((v) => Math.max(0, v || 0)));
   return `<div class="spark" aria-hidden="true"><div dir="ltr">${values.map((v, i) => `<i style="height:${Math.max(6, (Math.max(0, v || 0) / max) * 100)}%;background:var(${color});opacity:${i === values.length - 1 ? 1 : 0.35}"></i>`).join("")}</div></div>`;
 }
+
+// One stacked bar per row (e.g. a project), split into fixed-colour groups.
+// groups: [{k, name, color}], rows: [{label, href, total, parts: {k: value}}]
+export function stackRows(rows, groups, { fmt = (v) => compact(v), tipFmt = (v) => num(v) } = {}) {
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  return `<div class="stk">${rows.map((r) => `<a class="stk-row" href="${esc(r.href)}">
+    <div class="stk-h"><span class="stk-l">${r.ic || ""}<span>${esc(r.label)}</span></span><b>${fmt(r.total)}</b></div>
+    <div class="stk-t"><div class="stk-f" style="width:${Math.max(2, (r.total / max) * 100)}%">${groups.filter((g) => r.parts[g.k] > 0).map((g) =>
+      `<i style="flex:${r.parts[g.k]} 1 0;background:var(${g.color})" data-tip="${esc(r.label + "\n" + g.name + ": " + tipFmt(r.parts[g.k]) + " (" + Math.round((r.parts[g.k] / (r.total || 1)) * 100) + "%)")}"></i>`).join("")}</div></div></a>`).join("")}</div>`;
+}

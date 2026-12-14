@@ -134,6 +134,7 @@ export function dailyForm(d = {}) {
 
 // ---------- expenses ----------
 export function expenseForm(e = {}) {
+  if (e.meal) return mealForm(e);
   const id = e.id;
   openForm({
     title: id ? t("editExpense") : t("newExpense"),
@@ -164,10 +165,51 @@ export function expenseForm(e = {}) {
     onDelete: remover("expenses", id),
   });
 }
+// Workers' meals (breakfast, lunch, dinner): kept as a food expense, so they count in project costs.
+const presentOn = (date, project) => new Set(store.list("work").filter((w) => w.date === date && w.project === project).map((w) => w.staff)).size;
+const NEXT_MEAL = { breakfast: "lunch", lunch: "dinner", dinner: "breakfast" };
+export function mealForm(e = {}) {
+  const id = e.id, h = new Date().getHours();
+  const value = Object.assign({ date: todayISO(), pay: "cash", meal: h < 11 ? "breakfast" : h < 17 ? "lunch" : "dinner", project: (C.projectOpts(true)[0] || [""])[0] }, e);
+  let autoQty = !id && (value.qty == null || value.qty === "");
+  if (autoQty && value.project) value.qty = presentOn(value.date, value.project) || "";
+  openForm({
+    title: id ? t("editMeal") : t("mealTitle"),
+    value,
+    fields: [
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "project", label: t("project"), type: "select", opts: C.projectOpts(true, e.project), blank: t("overheadGeneral") },
+      { k: "meal", label: t("meal"), type: "select", req: true, blank: false, opts: L.mealOpts() },
+      { k: "qty", label: t("mealPeople"), type: "int", hint: t("mealPeopleHint") },
+      { k: "price", label: t("mealPrice"), type: "money" },
+      { k: "amount", label: t("amount"), type: "money", req: true, hint: t("mealAmountHint") },
+      { k: "pay", label: t("payMode"), type: "select", blank: false, opts: [["cash", t("payCash")], ["credit", t("payCredit")]] },
+      { k: "supplier", label: t("mealPlace"), type: "select", opts: C.optsOf("suppliers", e.supplier) },
+      { k: "photoId", label: t("receiptPhoto"), type: "photo" },
+      { k: "note", label: t("note") },
+    ],
+    onInput: (v, root, key) => {
+      let changed = false;
+      if (key === "qty") autoQty = false;
+      if (autoQty && (key === "date" || key === "project") && v.project && v.date) {
+        const n = presentOn(v.date, v.project);
+        if (n) { setField(root, "qty", n, "int"); v.qty = n; changed = true; }
+      }
+      if (["qty", "price", "date", "project"].includes(key) && v.qty !== "" && v.price !== "" && Number(v.price) > 0) { setField(root, "amount", Math.round(v.qty * v.price), "money"); changed = true; }
+      return changed;
+    },
+    onSubmit: (v) => {
+      if (v.pay === "credit" && !v.supplier) throw new Error(t("creditNeedsSupplier"));
+      return save("expenses", id)(Object.assign(v, { cat: "food", cur: "IQD", unit: "no", desc: t("meal_" + v.meal) }));
+    },
+    saveNew: (v) => ({ date: v.date, project: v.project, meal: NEXT_MEAL[v.meal] || "lunch", qty: v.qty, pay: v.pay, supplier: v.supplier }),
+    onDelete: remover("expenses", id),
+  });
+}
 export function expenseCols({ project = true } = {}) {
   return [
     { label: t("date"), get: (e) => `<span class="nowrap" dir="ltr">${fmtDate(e.date)}</span>` },
-    { label: t("description"), get: (e) => `<div class="cell-2"><span class="t-main">${esc(e.desc || "")}</span><span class="t-sub">${esc(L.catLabel(e.cat))}${e.qty ? " · " + num(e.qty, 2) + " " + esc(L.unitLabel(e.unit)) : ""}</span></div>` },
+    { label: t("description"), get: (e) => `<div class="cell-2"><span class="t-main">${esc(L.expDesc(e))}</span><span class="t-sub">${esc(L.catLabel(e.cat))}${e.qty ? " · " + (e.meal ? t("nPeople", { n: num(e.qty) }) : num(e.qty, 2) + " " + esc(L.unitLabel(e.unit))) : ""}</span></div>` },
     project && { label: t("project"), get: (e) => (e.project ? esc(C.projectName(e.project)) : `<span class="muted">${t("overheadGeneral")}</span>`) },
     { label: t("supplier"), get: (e) => esc(C.nameOf("suppliers", e.supplier)) + (e.pay === "credit" ? " " + badge(t("payCredit"), "warn") : "") },
     { label: "", get: (e) => (e.photoId ? `<span class="muted" title="${t("receiptPhoto")}">${icon("image")}</span>` : "") },

@@ -24,7 +24,7 @@ export const EXP_CATS = ["materials", "fuel", "equipRent", "maintenance", "labor
 export const catLabel = (c) => t("cat_" + c);
 export const catOpts = () => EXP_CATS.map((c) => [c, t("cat_" + c)]);
 export const costLabel = (k) => (k === "haul" || k === "labor" || k === "equip" ? t("cost_" + k) : t("cat_" + k));
-export const CAT_ICON = { materials: "box", fuel: "fuel", equipRent: "equipment", maintenance: "settings", labor: "users", subcontract: "hat", transport: "truck", food: "coins", fees: "invoice", office: "supplier", other: "more", haul: "truck", equip: "equipment" };
+export const CAT_ICON = { materials: "box", fuel: "fuel", equipRent: "equipment", maintenance: "settings", labor: "users", subcontract: "hat", transport: "truck", food: "meal", fees: "invoice", office: "supplier", other: "more", haul: "truck", equip: "equipment" };
 
 export const EQ_TYPES = ["paver", "roller", "grader", "loader", "excavator", "bobcat", "dumpTruck", "waterTanker", "bitumenSprayer", "milling", "compactor", "generator", "pickup", "other"];
 export const eqTypeOpts = () => EQ_TYPES.map((x) => [x, t("eq_" + x)]);
@@ -40,6 +40,15 @@ export const payMethodOpts = () => PAY_METHODS.map((x) => [x, t("pm_" + x)]);
 
 export const SUP_KINDS = ["bitumen", "aggregate", "fuel", "equipment", "subcontractor", "parts", "other"];
 export const supKindOpts = () => SUP_KINDS.map((x) => [x, t("sk_" + x)]);
+
+export const MEALS = ["breakfast", "lunch", "dinner"];
+export const mealOpts = () => MEALS.map((x) => [x, t("meal_" + x)]);
+// what an expense is called on screen: meals are named in the reader's language
+export const expDesc = (e) => (e.meal ? t("meal_" + e.meal) : e.desc || "");
+
+// Cost groups for "costs by project" (fixed order = fixed colours)
+export const COST_GROUPS = [["haul", "--series-1"], ["labor", "--series-2"], ["equip", "--series-3"], ["materials", "--series-4"], ["fuel", "--series-5"], ["food", "--series-6"], ["other", "--series-7"]];
+export const costGroup = (k) => (k === "equipRent" ? "equip" : ["haul", "labor", "equip", "materials", "fuel", "food"].includes(k) ? k : "other");
 
 export const STAFF_PAY = ["salary", "advance", "bonus", "deduction"];
 export const staffPayOpts = () => STAFF_PAY.map((x) => [x, t("sp_" + x)]);

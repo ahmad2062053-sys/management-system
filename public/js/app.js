@@ -39,7 +39,7 @@ const NAV = [
 const TABBAR = [["dashboard", "dashboard", "#/"], ["projects", "road", "#/projects"], ["loads", "truck", "#/loads"], ["staff", "users", "#/staff", "staffTab"]];
 const NAV_IC = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([k, ic]) => [k, ic])));
 const QUICK = [
-  ["truck", "addLoad", () => P.loadForm()], ["daily", "addDaily", () => P.dailyForm()], ["receipt", "addExpense", () => P.expenseForm()],
+  ["truck", "addLoad", () => P.loadForm()], ["daily", "addDaily", () => P.dailyForm()], ["receipt", "addExpense", () => P.expenseForm()], ["meal", "addMeal", () => P.mealForm()],
   ["wallet", "payDriver", () => P.driverPayForm()], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
   ["inbox", "newReceipt", () => P.receiptForm()], ["road", "newProject", () => P.projectForm()],
 ];
