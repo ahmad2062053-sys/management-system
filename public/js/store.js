@@ -23,6 +23,8 @@ export const whenReady = () => readyP;
 export const role = () => me.role;
 export const canEdit = () => !!me.canEdit;
 export const isAdmin = () => !!me.isAdmin;
+// Truck loads by ticket (wasl) and driver are optional: off by default, loads go in the daily log per person in charge
+export const tickets = () => settings().tickets === true;
 export const meInfo = () => me;
 
 // Who am I? A 401 means the session ended (signed out, password changed, account disabled): go to the login page.

@@ -26,23 +26,27 @@ import activity from "./views/activity.js";
 
 const VIEWS = { dashboard, projects, project, loads, daily, drivers, driver: drivers, staff, equipment, expenses, suppliers, supplier: suppliers, invoices, reports, settings, users, activity };
 
-// [group, [[route, icon, href, adminOnly]]]
+// [group, [[route, icon, href, adminOnly, ticketsOnly]]]
 const NAV = [
   ["navOverview", [["dashboard", "dashboard", "#/"]]],
   ["navProjects", [["projects", "road", "#/projects"], ["invoices", "invoice", "#/invoices"]]],
-  ["navSite", [["daily", "daily", "#/daily"], ["loads", "truck", "#/loads"], ["equipment", "equipment", "#/equipment"]]],
-  ["navPeople", [["staff", "users", "#/staff"], ["drivers", "driver", "#/drivers"]]],
+  ["navSite", [["daily", "daily", "#/daily"], ["loads", "truck", "#/loads", false, true], ["equipment", "equipment", "#/equipment"]]],
+  ["navPeople", [["staff", "users", "#/staff"], ["drivers", "driver", "#/drivers", false, true]]],
   ["navFinance", [["expenses", "receipt", "#/expenses"], ["suppliers", "supplier", "#/suppliers"], ["reports", "reports", "#/reports"]]],
   ["navSystem", [["settings", "settings", "#/settings"], ["users", "shield", "#/users", true], ["activity", "activity", "#/activity", true]]],
 ];
 // [route, icon, href, short label for the phone tab bar]
 const TABBAR = [["dashboard", "dashboard", "#/"], ["projects", "road", "#/projects"], ["loads", "truck", "#/loads"], ["staff", "users", "#/staff", "staffTab"]];
 const NAV_IC = Object.fromEntries(NAV.flatMap(([, items]) => items.map(([k, ic]) => [k, ic])));
-const QUICK = [
-  ["truck", "addLoad", () => P.loadForm()], ["daily", "addDaily", () => P.dailyForm()], ["receipt", "addExpense", () => P.expenseForm()], ["meal", "addMeal", () => P.mealForm()],
-  ["wallet", "payDriver", () => P.driverPayForm()], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
+const navOn = (x, admin) => (!x[3] || admin) && (!x[4] || store.tickets());
+const tabbar = () => TABBAR.map((x) => (x[0] === "loads" && !store.tickets() ? ["daily", "daily", "#/daily", "dailyTab"] : x));
+// [icon, label, open, "t": only with truck loads by ticket, "d": only without]
+const QUICK_ALL = [
+  ["daily", "addDaily", () => P.dailyForm()], ["truck", "addLoad", () => P.loadForm(), "t"], ["receipt", "addExpense", () => P.expenseForm()], ["meal", "addMeal", () => P.mealForm()],
+  ["wallet", "payMasul", () => P.masulPayForm(), "d"], ["wallet", "payDriver", () => P.driverPayForm(), "t"], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
   ["inbox", "newReceipt", () => P.receiptForm()], ["road", "newProject", () => P.projectForm()],
 ];
+const quickList = () => QUICK_ALL.filter((x) => !x[3] || (x[3] === "t") === store.tickets());
 
 const states = {};
 let route = { name: "dashboard", p: [] };
@@ -92,7 +96,7 @@ function shell() {
         <div style="min-width:0"><div class="brand-name">${esc(s.company || t("appName"))}</div><div class="brand-sub">${t("appTagline")}</div></div>
       </a>
       <nav class="nav">${NAV.map(([g, items]) => {
-        const its = items.filter((x) => !x[3] || admin);
+        const its = items.filter((x) => navOn(x, admin));
         return its.length ? `<div class="nav-g">${t(g)}</div>${its.map(([k, ic, href]) => `<a href="${href}" data-nav="${k}">${icon(ic)}<span>${t(k)}</span></a>`).join("")}` : "";
       }).join("")}</nav>
       <div class="side-foot">
@@ -116,7 +120,7 @@ function shell() {
       <div class="offbar" id="offbar" role="status" hidden></div>
       <main class="view cardy-on" id="view"></main>
     </div>
-    <nav class="tabbar">${TABBAR.map(([k, ic, href, short]) => `<a href="${href}" data-nav="${k}">${icon(ic)}<span>${t(short || k)}</span></a>`).join("")}<button type="button" data-act="menu">${icon("menu")}<span>${t("more")}</span></button></nav>
+    <nav class="tabbar">${tabbar().map(([k, ic, href, short]) => `<a href="${href}" data-nav="${k}">${icon(ic)}<span>${t(short || k)}</span></a>`).join("")}<button type="button" data-act="menu">${icon("menu")}<span>${t("more")}</span></button></nav>
   </div>`;
   alertsDirty = true;
 }
@@ -245,15 +249,16 @@ function openLangMenu(btn) {
 
 // ---------- quick add ----------
 function quickAdd() {
+  const Q = quickList();
   const m = modal({
     title: t("quickAdd"),
-    body: `<div class="quick">${QUICK.map(([ic, k], i) => `<button type="button" class="quick-b" data-q="${i}">${icon(ic)}<span>${t(k)}</span></button>`).join("")}</div>`,
+    body: `<div class="quick">${Q.map(([ic, k], i) => `<button type="button" class="quick-b" data-q="${i}">${icon(ic)}<span>${t(k)}</span></button>`).join("")}</div>`,
   });
   m.el.addEventListener("click", (e) => {
     const b = e.target.closest("[data-q]");
     if (!b) return;
     m.close();
-    QUICK[+b.dataset.q][2]();
+    Q[+b.dataset.q][2]();
   });
 }
 
@@ -265,8 +270,8 @@ const GROUPS = ["pages", "actions", "projects", "invoices", "drivers", "staff", 
 function buildIndex() {
   const out = [], admin = store.isAdmin(), me = store.meInfo(), dark = theme() === "dark";
   const add = (g, ic, title, sub, run, extra = "") => out.push({ g, ic, title: String(title || ""), sub: sub || "", run, k: fold([title, sub, extra].join(" ")), tk: fold(title) });
-  NAV.forEach(([g, items]) => items.forEach(([k, ic, href, adm]) => { if (!adm || admin) add("pages", ic, t(k), t(g), () => go(href), k); }));
-  if (me.canEdit) QUICK.forEach(([ic, k, fn]) => add("actions", ic, t(k), t("quickAdd"), fn));
+  NAV.forEach(([g, items]) => items.forEach((x) => { const [k, ic, href] = x; if (navOn(x, admin)) add("pages", ic, t(k), t(g), () => go(href), k); }));
+  if (me.canEdit) quickList().forEach(([ic, k, fn]) => add("actions", ic, t(k), t("quickAdd"), fn));
   add("actions", dark ? "sun" : "moon", t(dark ? "lightMode" : "darkMode"), t("theme"), toggleTheme, "theme dark light");
   LANGS.forEach(([k, l]) => { if (k !== lang()) add("actions", "globe", l, t("language"), () => switchLang(k), "language " + k); });
   if (ownAccount(me)) add("actions", "key", t("changePassword"), t("account"), P.passwordDialog, "password");
@@ -422,11 +427,12 @@ async function boot() {
   shell();
   initTooltips();
   bind();
-  let lastCompany = store.settings().company + "|" + store.settings().logoId;
+  const shellKey = () => [store.settings().company, store.settings().logoId, store.tickets()].join("|");
+  let lastCompany = shellKey();
   store.onChange((cols) => {
     if (cols.includes("_me")) { shell(); render(); return; }
     if (cols.includes("settings") || cols.includes("*")) {
-      const now = store.settings().company + "|" + store.settings().logoId;
+      const now = shellKey();
       if (now !== lastCompany) { lastCompany = now; shell(); }
     }
     if (cols.length === 1 && cols[0] === "_net") { netState(); return; }

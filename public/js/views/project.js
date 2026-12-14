@@ -263,9 +263,9 @@ const prevDay = (d) => addDays(d, -1);
 export function printProject(p, from = "", to = "") {
   const st = C.projectStats(p, from, to), cur = p.cur || "IQD";
   const c = st.costs;
-  const loads = C.projectLoads(p.id).filter((l) => inRange(l.date, from, to));
+  const loads = C.deliveries(p.id).filter((l) => inRange(l.date, from, to));
   const byMat = {};
-  loads.forEach((l) => { const k = (l.material || "—") + "|" + (l.unit || "tonne"); const x = (byMat[k] = byMat[k] || { m: l.material, u: l.unit, n: 0, q: 0, v: 0 }); x.n++; x.q += Number(l.qty) || 0; x.v += C.loadCost(l); });
+  loads.forEach((l) => { const k = (l.material || "—") + "|" + (l.unit || "tonne"); const x = (byMat[k] = byMat[k] || { m: l.material, u: l.unit, n: 0, q: 0, v: 0 }); x.n += l.n; x.q += l.qty; x.v += l.cost; });
   const labor = C.payroll({ from, to, project: p.id }).filter((a) => a.entries);
   const days = new Set(loads.map((l) => l.date)).size;
   const items = C.projectBoq(p.id);
@@ -273,7 +273,7 @@ export function printProject(p, from = "", to = "") {
     t("projectReport") + ": " + p.name, (from || to ? fmtDate(from) + " – " + fmtDate(to) : t("allTime")),
     t("contractValue") + ": " + money(st.contract.value, cur), t("workDone") + ": " + money(st.earned) + (st.workPct != null ? " (" + pct(st.workPct) + ")" : ""),
     t("totalCosts") + ": " + money(c.total), t("profit") + ": " + money(st.profit),
-    t("loadCount") + ": " + loads.length + " · " + P.loadTotals(loads).qtyText,
+    t("loadCount") + ": " + num(sum(loads, (l) => l.n)) + " · " + P.loadTotals(loads).qtyText,
     t("received") + ": " + money(st.money.received) + " · " + t("receivable") + ": " + money(st.money.receivable),
   ].join("\n");
   report({
@@ -283,7 +283,7 @@ export function printProject(p, from = "", to = "") {
       { kv: [[t("contractValue"), money(st.contract.value, cur)], [t("workDone"), money(st.earned) + (st.workPct != null ? " · " + pct(st.workPct) : "")], [t("timeUsed"), st.timePct != null ? pct(st.timePct) : "—"], [t("totalCosts"), money(c.total)], [t("profit"), money(st.profit)], [t("margin"), st.margin != null ? pct(st.margin) : "—"], [t("certified"), money(st.money.certified)], [t("received"), money(st.money.received)], [t("receivable"), money(st.money.receivable)]] },
       { title: t("costBreakdown"), cols: [{ label: t("costType") }, { label: t("amount"), cls: "num" }, { label: "%", cls: "num" }], rows: C.breakdown(c).map(([k, v]) => [L.costLabel(k), num(v), c.total ? pct(v / c.total) : ""]), foot: [t("total"), money(c.total), "100%"] },
       items.length ? { title: t("boq"), cols: [{ label: t("itemNo") }, { label: t("description") }, { label: t("unit") }, { label: t("contractQty"), cls: "num" }, { label: t("executedQty"), cls: "num" }, { label: "%", cls: "num" }, { label: t("doneValue"), cls: "num" }], rows: items.map((i) => { const d = C.itemDone(i); return [esc(i.code || ""), esc(i.desc), L.unitLabel(i.unit), num(i.qty, 2), num(d, 2), i.qty ? pct(d / i.qty) : "", num(d * (Number(i.rate) || 0))]; }) } : null,
-      { title: t("loadsByMaterial") + ` (${t("nDays", { n: days })})`, cols: [{ label: t("material") }, { label: t("loadCount"), cls: "num" }, { label: t("quantity"), cls: "num" }, { label: t("haulCost"), cls: "num" }], rows: Object.values(byMat).map((x) => [esc(L.matLabel(x.m)), num(x.n), (x.u === "meter" ? num(x.q, 2) : tonnes(x.q)) + " " + L.loadUnit(x.u), num(x.v)]), foot: [t("total"), num(loads.length), P.loadTotals(loads).qtyText, money(sum(loads, C.loadCost))] },
+      { title: t("loadsByMaterial") + ` (${t("nDays", { n: days })})`, cols: [{ label: t("material") }, { label: t("loadCount"), cls: "num" }, { label: t("quantity"), cls: "num" }, { label: t("haulCost"), cls: "num" }], rows: Object.values(byMat).map((x) => [esc(L.matLabel(x.m)), num(x.n), (x.u === "meter" ? num(x.q, 2) : tonnes(x.q)) + " " + L.loadUnit(x.u), num(x.v)]), foot: [t("total"), num(sum(loads, (l) => l.n)), P.loadTotals(loads).qtyText, money(sum(loads, (l) => l.cost))] },
       { title: t("laborSummary"), cols: [{ label: t("staffMember") }, { label: t("days"), cls: "num" }, { label: t("otHours"), cls: "num" }, { label: t("total"), cls: "num" }], rows: labor.map((a) => [esc(a.name), num(a.days, 2), num(a.otH, 1), num(a.total)]), foot: [t("total"), num(sum(labor, (a) => a.days), 2), num(sum(labor, (a) => a.otH), 1), money(sum(labor, (a) => a.total))] },
     ].filter(Boolean),
     text, csv: { name: "project_" + p.name, rows: [[t("date"), t("costType"), t("description"), t("amount")]].concat(ledger(p, from, to).map((r) => [fmtDate(r.date), L.costLabel(r.type), r.text + (r.sub ? " · " + r.sub : ""), Math.round(r.v)])) },
@@ -313,10 +313,10 @@ export default {
       { key: "overview", label: t("overview"), href: base + "overview", ic: "dashboard" },
       { key: "boq", label: t("boqShort"), href: base + "boq", ic: "layers" },
       { key: "costs", label: t("costs"), href: base + "costs", ic: "receipt" },
-      { key: "loads", label: t("loads"), href: base + "loads", ic: "truck", count: C.projectLoads(p.id).length },
+      store.tickets() ? { key: "loads", label: t("loads"), href: base + "loads", ic: "truck", count: C.projectLoads(p.id).length } : null,
       { key: "daily", label: t("daily"), href: base + "daily", ic: "daily" },
       { key: "money", label: t("clientMoney"), href: base + "money", ic: "wallet" },
-    ], tab);
+    ].filter(Boolean), tab);
     const body = tab === "overview" ? overview(p, st) : tab === "boq" ? boqTab(p, s) : tab === "costs" ? costsTab(p, s) : tab === "loads" ? loadsTab(p, s) : tab === "daily" ? dailyTab(p, s) : moneyTab(p, st);
     const tabAct = ed ? { loads: btn(t("addLoad"), { kind: "primary", icon: "plus", act: "addLoad", sm: true }), daily: btn(t("addDaily"), { kind: "primary", icon: "plus", act: "addDaily", sm: true }) }[tab] || "" : "";
     return head + tb + (tabAct ? `<div class="row" style="justify-content:flex-end;margin:-6px 0 12px">${tabAct}</div>` : "") + body;

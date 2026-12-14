@@ -53,11 +53,17 @@ export const isActive = (p) => p.active !== false;
 
 // ---------- project contract & progress ----------
 export function contractQty(p) { return Number(p.cqty) || (p.unit === "m2" ? Number(p.area) || 0 : 0); }
+// Every delivery to a project: truck loads (one ticket each) and the daily reports of the people in charge
+export function deliveries(pid) {
+  const loads = pid ? projectLoads(pid) : store.list("loads"), daily = pid ? projectDaily(pid) : store.list("daily");
+  return loads.map((l) => ({ date: l.date, project: l.project, material: l.material, unit: l.unit, qty: Number(l.qty) || 0, n: 1, cost: loadCost(l) }))
+    .concat(daily.map((d) => ({ date: d.date, project: d.project, material: d.material, unit: d.unit, qty: Number(d.qty) || 0, n: Number(d.count) || 0, cost: dailyCost(d) })));
+}
 export const usesLoads = (p) => (p.progSrc ? p.progSrc === "loads" : p.unit === "tonne");
 
 // Executed quantity of the main contract item (projects without a BOQ)
 export function mainDone(p, from, to) {
-  if (usesLoads(p)) return sum(projectLoads(p.id).filter((l) => l.unit !== "meter" && inRange(l.date, from, to)), (l) => l.qty);
+  if (usesLoads(p)) return sum(deliveries(p.id).filter((l) => l.unit !== "meter" && inRange(l.date, from, to)), (l) => l.qty);
   return sum(projectProg(p.id).filter((g) => !g.item && inRange(g.date, from, to)), (g) => g.qty);
 }
 export function itemDone(item, from, to) {
@@ -87,7 +93,7 @@ export function earnedByMonth(p) {
     const r = {}; items.forEach((i) => (r[i.id] = Number(i.rate) || 0));
     projectProg(p.id).forEach((g) => { if (g.item && r[g.item] != null) add(g.date, (Number(g.qty) || 0) * r[g.item] * f); });
   } else if (usesLoads(p)) {
-    projectLoads(p.id).forEach((l) => { if (l.unit !== "meter") add(l.date, (Number(l.qty) || 0) * (Number(p.price) || 0) * f); });
+    deliveries(p.id).forEach((l) => { if (l.unit !== "meter") add(l.date, l.qty * (Number(p.price) || 0) * f); });
   } else {
     projectProg(p.id).forEach((g) => { if (!g.item) add(g.date, (Number(g.qty) || 0) * (Number(p.price) || 0) * f); });
   }

@@ -176,7 +176,7 @@ export default {
       ${kpi({ label: t("totalCosts"), value: compact(costs.total), sub: t("costsSub"), ic: "receipt", tone: "warn", tip: money(costs.total) + "\n" + t("trend6m"), spark: spark(months.map((k) => cm[k] || 0), "--series-2") })}
       ${kpi({ label: t("profit"), value: `<span class="${profit < 0 ? "v-bad" : "v-good"}">${compact(profit)}</span>`, sub: earned > 0 ? t("margin") + " " + pct(profit / earned) : t("noWorkYet"), ic: profit < 0 ? "downTrend" : "up", tone: profit < 0 ? "bad" : "good", tip: money(profit) })}
       ${kpi({ label: t("receivable"), value: compact(receivable), sub: t("receivedInPeriod") + ": " + compact(received), ic: "inbox", tone: "info", tip: money(receivable), href: "#/invoices/accounts" })}
-      ${kpi({ label: t("weOwe"), value: compact(owed), sub: t("weOweSub"), ic: "wallet", tone: owed > 0 ? "warn" : "good", tip: money(owed), href: "#/reports" })}
+      ${kpi({ label: t("weOwe"), value: compact(owed), sub: t(store.tickets() || C.driverAccounts().some((a) => a.balance > 0) ? "weOweSub" : "weOweSubD"), ic: "wallet", tone: owed > 0 ? "warn" : "good", tip: money(owed), href: "#/reports" })}
     </div>
 
     <div class="grid g-2 mt">

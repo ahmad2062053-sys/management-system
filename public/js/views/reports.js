@@ -12,7 +12,8 @@ const REPORTS = [
   ["monthly", "calendar", "rpMonthly", "rpMonthlySub"],
   ["costs", "receipt", "rpCosts", "rpCostsSub"],
   ["materials", "box", "rpMaterials", "rpMaterialsSub"],
-  ["drivers", "driver", "rpDrivers", "rpDriversSub"],
+  ["masuls", "hat", "masulAccounts", "rpMasulsSub"],
+  ["drivers", "driver", "rpDrivers", "rpDriversSub", true],
   ["payroll", "users", "rpPayroll", "rpPayrollSub"],
   ["suppliers", "supplier", "rpSuppliers", "rpSuppliersSub"],
   ["receivables", "inbox", "rpReceivables", "rpReceivablesSub"],
@@ -72,9 +73,9 @@ function run(key, s) {
     }
     case "materials": {
       const g = {};
-      store.list("loads").filter((l) => (!s.project || l.project === s.project) && inRange(l.date, from, to)).forEach((l) => {
+      C.deliveries().filter((l) => (!s.project || l.project === s.project) && inRange(l.date, from, to)).forEach((l) => {
         const k = l.project + "|" + (l.material || "—") + "|" + (l.unit || "tonne");
-        const x = (g[k] = g[k] || { p: l.project, m: l.material, u: l.unit, n: 0, q: 0, v: 0 }); x.n++; x.q += Number(l.qty) || 0; x.v += C.loadCost(l);
+        const x = (g[k] = g[k] || { p: l.project, m: l.material, u: l.unit, n: 0, q: 0, v: 0 }); x.n += l.n; x.q += l.qty; x.v += l.cost;
       });
       const rows = Object.values(g).sort((a, b) => C.projectName(a.p).localeCompare(C.projectName(b.p)) || b.q - a.q);
       return R({
@@ -82,6 +83,17 @@ function run(key, s) {
         blocks: [{ cols: [{ label: t("project") }, { label: t("material") }, { label: t("loadCount"), cls: "num" }, { label: t("quantity"), cls: "num" }, { label: t("haulCost"), cls: "num" }], rows: rows.map((x) => [esc(C.projectName(x.p)), esc(L.matLabel(x.m)), num(x.n), (x.u === "meter" ? num(x.q, 2) : tonnes(x.q)) + " " + L.loadUnit(x.u), num(x.v)]), foot: [t("total"), "", num(sum(rows, (x) => x.n)), "", money(sum(rows, (x) => x.v))] }],
         csv: { name: "materials", rows: [[t("project"), t("material"), t("loadCount"), t("unit"), t("quantity"), t("haulCost")]].concat(rows.map((x) => [C.projectName(x.p), L.matLabel(x.m), x.n, L.loadUnit(x.u), x.q, x.v])) },
         filename: "material_deliveries",
+      });
+    }
+    case "masuls": {
+      const rows = C.masulAccounts({ project: s.project, from, to }).filter((a) => a.n || a.t || a.mt || a.paid).sort((a, b) => b.balance - a.balance);
+      const q = (a) => [a.t ? tonnes(a.t) + " " + t("u_tonneShort") : "", a.mt ? num(a.mt, 2) + " " + t("u_meterShort") : ""].filter(Boolean).join(" + ");
+      const tot = { t: sum(rows, (a) => a.t), mt: sum(rows, (a) => a.mt) };
+      return R({
+        title: t("masulAccounts"),
+        blocks: [{ cols: [{ label: t("inCharge") }, { label: t("days"), cls: "num" }, { label: t("loadCount"), cls: "num" }, { label: t("quantity"), cls: "num" }, { label: t("totalDue"), cls: "num" }, { label: t("paid"), cls: "num" }, { label: t("remaining"), cls: "num" }], rows: rows.map((a) => [esc(a.name), num(a.days.size), a.n ? num(a.n) : "", q(a), num(a.due), num(a.paid), num(a.balance)]), foot: [t("total"), "", num(sum(rows, (a) => a.n)), q(tot), num(sum(rows, (a) => a.due)), num(sum(rows, (a) => a.paid)), money(sum(rows, (a) => a.balance))] }],
+        csv: { name: "people_in_charge", rows: [[t("inCharge"), t("days"), t("loadCount"), t("tonnes"), t("u_meter"), t("totalDue"), t("paid"), t("remaining")]].concat(rows.map((a) => [a.name, a.days.size, a.n, a.t, a.mt, a.due, a.paid, a.balance])) },
+        filename: "people_in_charge",
       });
     }
     case "drivers": {
@@ -152,7 +164,7 @@ export default {
       + `<div class="row" style="margin-bottom:12px">${seg([["month", t("thisMonth")], ["lastmonth", t("lastMonth")], ["quarter", t("last3m")], ["year", t("thisYear")], ["all", t("allTime")], ["custom", t("customRange")]], per, "per")}</div>`
       + filters([{ type: "select", k: "project", label: t("project"), opts: C.projectOpts(false), all: t("allProjects"), v: s.project }]
         .concat(per === "custom" ? [{ type: "date", k: "from", label: t("from"), v: s.from }, { type: "date", k: "to", label: t("to"), v: s.to }] : []))
-      + `<div class="grid g-3">${REPORTS.map(([k, ic, tk, sk]) => `<button type="button" class="pcard" style="text-align:start;cursor:pointer;font:inherit;color:inherit" data-act="run" data-k="${k}">
+      + `<div class="grid g-3">${REPORTS.filter((r) => !r[4] || store.tickets()).map(([k, ic, tk, sk]) => `<button type="button" class="pcard" style="text-align:start;cursor:pointer;font:inherit;color:inherit" data-act="run" data-k="${k}">
           <div class="row" style="gap:12px"><div class="li-ic">${icon(ic)}</div><div style="flex:1;min-width:0"><h3 style="font-size:15px">${t(tk)}</h3><div class="muted" style="font-size:13px">${t(sk)}</div></div>${icon("print")}</div>
         </button>`).join("")}</div>`;
   },

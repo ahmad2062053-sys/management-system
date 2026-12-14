@@ -25,6 +25,7 @@ export default {
       ${sec(t("signatures"), t("signaturesHelp"), kv([[s.sigAT || t("preparedBy"), esc(s.sigA || "—")], [s.sigBT || t("approvedBy"), esc(s.sigB || "—")]]), "sigs")}
       ${sec(t("moneyRules"), t("moneyRulesHelp"), kv([[t("usdRate"), "1 USD = " + num(s.usdRate) + " " + t("iqd")], [t("defaultRetention"), num(s.retention, 2) + "%"], [t("defaultTax"), num(s.tax, 2) + "%"]]), "money")}
       ${sec(t("laborRules"), t("laborRulesHelp"), kv([[t("otStart"), num(s.otStart) + ":00"], [t("otDivisor"), t("otDivText", { d: num(s.otDiv) })]]), "labor")}
+      ${sec(t("loadMode"), t("loadModeHelp"), `<div class="row">${[[false, "loadModeDaily"], [true, "loadModeTickets"]].map(([v, k]) => `<button type="button" class="btn${store.tickets() === v ? " btn-dark" : ""}" data-act="tickets" data-v="${v ? "1" : ""}"${store.isAdmin() ? "" : " disabled"}>${t(k)}</button>`).join("")}</div>`)}
       ${sec(t("languageTheme"), t("languageThemeHelp"), `<div class="row">${LANGS.map(([k, l]) => `<button class="btn${lang() === k ? " btn-dark" : ""}" data-act="lang" data-v="${k}">${l}</button>`).join("")}<span style="width:12px"></span><button class="btn" data-act="theme">${icon("moon")}<span>${t("toggleTheme")}</span></button></div>`)}
       ${sec(t("appSec"), t("appSecHelp"), `${pwa.standalone() ? `<div class="callout good">${icon("check")}<div>${t("appIsInstalled")}</div></div>` : `<div class="row">${btn(t("installApp"), { icon: "install", act: "install", sm: true, kind: "primary" })}</div>`}
         <div class="row mt">${btn(t("reloadApp"), { icon: "refresh", act: "reload", sm: true, kind: "ghost" })}</div><div class="hint mt">${t("offlineNote")}</div>`)}
@@ -51,6 +52,10 @@ export default {
     });
   },
   actions: {
+    tickets: async (d) => {
+      if (!store.isAdmin() || store.tickets() === !!d.v) return;
+      try { await saveSettings({ tickets: !!d.v }); toast(t("saved")); } catch (e) { fail(e); }
+    },
     password: () => passwordDialog(),
     install: () => pwa.install(),
     reload: () => location.reload(),
