@@ -1,6 +1,7 @@
 // Business rules: costs, earned value, profit, balances. All totals are in IQD.
 import * as store from "./store.js";
-import { sum, inRange, todayISO, diffDays, monthKey } from "./util.js";
+import { sum, inRange, todayISO, diffDays, monthKey, num } from "./util.js";
+import { t } from "./i18n.js";
 
 let ver = 0, idx = null;
 store.onChange(() => { ver++; idx = null; });
@@ -22,6 +23,7 @@ function index() {
     equse: by(store.list("equse"), "project"),
     exp: by(store.list("expenses"), "project"),
     daily: by(store.list("daily"), "project"),
+    prime: by(store.list("prime"), "project"),
     boq: by(store.list("boq"), "project"),
     prog: by(store.list("progress"), "project"),
     inv: by(store.list("invoices"), "project"),
@@ -34,6 +36,7 @@ export const projectWork = (pid) => index().work[pid] || [];
 export const projectEquse = (pid) => index().equse[pid] || [];
 export const projectExp = (pid) => index().exp[pid] || [];
 export const projectDaily = (pid) => index().daily[pid] || [];
+export const projectPrime = (pid) => index().prime[pid] || [];
 export const projectBoq = (pid) => (index().boq[pid] || []).slice().sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, { numeric: true }) || (a.createdAt || 0) - (b.createdAt || 0));
 export const projectProg = (pid) => index().prog[pid] || [];
 export const projectInv = (pid) => index().inv[pid] || [];
@@ -49,6 +52,17 @@ export const equCost = (u) => Math.round(toIQD((Number(u.qty) || 0) * (Number(u.
 export const expCost = (e) => Math.round(toIQD(e.amount, e.cur));
 // a daily report's haulage cost (loads brought by a person in charge): the amount, or quantity × price
 export const dailyCost = (d) => Math.round(d.amount !== "" && d.amount != null ? Number(d.amount) || 0 : (Number(d.qty) || 0) * (Number(d.price) || 0));
+// prime coat: the driver's days × daily wage, and the liquid bitumen + kerosene (litres × price, when a price is given)
+export const primeWage = (x) => Math.round((Number(x.days) || 0) * (Number(x.wage) || 0));
+export const primeMat = (x) => Math.round((Number(x.bit) || 0) * (Number(x.bitPrice) || 0) + (Number(x.ker) || 0) * (Number(x.kerPrice) || 0));
+export const primeCost = (x) => primeWage(x) + primeMat(x);
+export const daysTxt = (n) => t(Number(n) === 1 ? "nDayWork1" : "nDaysWork", { n: num(n, 1) });
+export function primeTotals(list) {
+  const o = { n: list.length, area: 0, bit: 0, ker: 0, days: 0, wage: 0, mat: 0, cost: 0 };
+  list.forEach((x) => { o.area += Number(x.area) || 0; o.bit += Number(x.bit) || 0; o.ker += Number(x.ker) || 0; o.days += Number(x.days) || 0; o.wage += primeWage(x); o.mat += primeMat(x); });
+  o.cost = o.wage + o.mat;
+  return o;
+}
 export const isActive = (p) => p.active !== false;
 
 // ---------- project contract & progress ----------
@@ -104,10 +118,12 @@ export function earnedByMonth(p) {
 export function projectCosts(pid, from, to) {
   const f = (x) => inRange(x.date || "", from, to);
   const haul = sum(projectLoads(pid).filter(f), loadCost) + sum(projectDaily(pid).filter(f), dailyCost);
-  const labor = sum(projectWork(pid).filter(f), workCost);
+  const pr = projectPrime(pid).filter(f);
+  const labor = sum(projectWork(pid).filter(f), workCost) + sum(pr, primeWage);
   const equip = sum(projectEquse(pid).filter(f), equCost);
   const cats = {};
   projectExp(pid).filter(f).forEach((e) => { cats[e.cat || "other"] = (cats[e.cat || "other"] || 0) + expCost(e); });
+  if (sum(pr, primeMat)) cats.materials = (cats.materials || 0) + sum(pr, primeMat);
   const exp = sum(Object.values(cats));
   return { haul, labor, equip, cats, exp, total: haul + labor + equip + exp };
 }
@@ -115,10 +131,12 @@ export function projectCosts(pid, from, to) {
 export function allCosts(from, to) {
   const f = (x) => inRange(x.date || "", from, to);
   const haul = sum(store.list("loads").filter(f), loadCost) + sum(store.list("daily").filter(f), dailyCost);
-  const labor = sum(store.list("work").filter(f), workCost);
+  const pr = store.list("prime").filter(f);
+  const labor = sum(store.list("work").filter(f), workCost) + sum(pr, primeWage);
   const equip = sum(store.list("equse").filter(f), equCost);
   const cats = {};
   store.list("expenses").filter(f).forEach((e) => { cats[e.cat || "other"] = (cats[e.cat || "other"] || 0) + expCost(e); });
+  if (sum(pr, primeMat)) cats.materials = (cats.materials || 0) + sum(pr, primeMat);
   const exp = sum(Object.values(cats));
   return { haul, labor, equip, cats, exp, total: haul + labor + equip + exp };
 }
@@ -139,6 +157,7 @@ export function costsByMonth(pid) {
   const pick = (col, key) => (pid ? (index()[key][pid] || []) : store.list(col));
   pick("loads", "loads").forEach((l) => add(l.date, loadCost(l)));
   pick("daily", "daily").forEach((d) => add(d.date, dailyCost(d)));
+  pick("prime", "prime").forEach((x) => add(x.date, primeCost(x)));
   pick("work", "work").forEach((w) => add(w.date, workCost(w)));
   pick("equse", "equse").forEach((u) => add(u.date, equCost(u)));
   pick("expenses", "exp").forEach((e) => add(e.date, expCost(e)));

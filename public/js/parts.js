@@ -170,6 +170,60 @@ export function masulPayForm(p = {}) {
   });
 }
 
+// ---------- prime coat ----------
+export const primeCols = ({ project = true } = {}) => [
+  { label: t("date"), get: (x) => `<span class="nowrap" dir="ltr">${fmtDate(x.date)}</span>` },
+  project ? { label: t("project"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(C.projectName(x.project))}</span><span class="t-sub">${[x.driver ? esc(x.driver) : "", x.days ? C.daysTxt(x.days) : ""].filter(Boolean).join(" · ")}</span></div>` }
+    : { label: t("primeDriver"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(x.driver || "")}</span><span class="t-sub">${x.days ? C.daysTxt(x.days) : ""}</span></div>` },
+  { label: t("primeArea"), cls: "num", get: (x) => `<span class="nowrap"><b>${num(x.area)}</b> ${t("unit_m2")}</span>` },
+  { label: t("primeMatTotal"), cls: "num", get: (x) => `<div class="cell-2"><span>${x.bit ? num(x.bit) + " " + t("litreShort") : ""}</span><span class="t-sub">${x.ker ? t("primeKer").split(" (")[0] + " " + num(x.ker) + " " + t("litreShort") : ""}</span></div>` },
+  { label: t("cost"), cls: "num", get: (x) => { const v = C.primeCost(x); return `<div class="cell-2"><b>${v ? num(v) : ""}</b><span class="t-sub">${v && x.area ? num(v / x.area) + " / " + t("unit_m2") : ""}</span></div>`; } },
+];
+export function primeForm(x = {}) {
+  const id = x.id;
+  const prev = store.list("prime").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const drivers = Array.from(new Set(prev.map((p) => p.driver).filter(Boolean)));
+  const last = prev[0] || {};
+  openForm({
+    title: id ? t("editPrime") : t("newPrime"),
+    value: Object.assign(id ? {} : { date: todayISO(), days: 1, driver: last.driver || "", wage: last.wage || "", bitPrice: last.bitPrice || "", kerPrice: last.kerPrice || "" }, x),
+    fields: [
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, x.project) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "area", label: t("primeArea"), type: "qty", req: true, hint: t("primeAreaHint") },
+      { k: "driver", label: t("primeDriver"), type: "list", opts: drivers },
+      { k: "bit", label: t("primeBit"), type: "qty", hint: t("primeBitHint") },
+      { k: "bitPrice", label: t("pricePerLitre"), type: "money", hint: t("optionalPrice") },
+      { k: "ker", label: t("primeKer"), type: "qty", hint: t("primeKerHint") },
+      { k: "kerPrice", label: t("pricePerLitre"), type: "money", hint: t("optionalPrice") },
+      { k: "days", label: t("primeDays"), type: "qty", hint: t("primeDaysHint") },
+      { k: "wage", label: t("dailyWage"), type: "money" },
+      { k: "note", label: t("note"), type: "textarea", span: 2 },
+    ],
+    // a driver who worked before brings his daily wage with him
+    onInput: (v, root, key) => {
+      if (key !== "driver" || !v.driver) return false;
+      const p = prev.find((p) => p.driver === v.driver && p.wage);
+      if (!p || p.wage === v.wage) return false;
+      setField(root, "wage", p.wage, "money");
+      return true;
+    },
+    preview: (v) => {
+      const w = C.primeWage(v), m = C.primeMat(v), area = Number(v.area) || 0, rows = [];
+      if (area) rows.push([t("primeArea"), num(area) + " " + t("unit_m2")]);
+      if (area && v.bit) rows.push([t("primeRate"), num(v.bit / area, 2) + " " + t("litreShort")]);
+      if (w) rows.push([t("primeWageTotal") + " · " + C.daysTxt(v.days), money(w)]);
+      if (m) rows.push([t("primeMatTotal"), money(m)]);
+      if (w + m) rows.push([t("total"), money(w + m), "total"]);
+      if (w + m && area) rows.push([t("costPerM2"), money(Math.round((w + m) / area))]);
+      return rows.length ? pv(rows) : "";
+    },
+    onSubmit: save("prime", id),
+    saveNew: (v) => ({ project: v.project, date: v.date, driver: v.driver, days: v.days, wage: v.wage, bitPrice: v.bitPrice, kerPrice: v.kerPrice }),
+    onDelete: remover("prime", id),
+  });
+}
+
 // ---------- expenses ----------
 export function expenseForm(e = {}) {
   if (e.meal) return mealForm(e);

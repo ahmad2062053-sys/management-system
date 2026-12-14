@@ -18,7 +18,7 @@ const OWNER_USER = String(process.env.ADMIN_USER || "admin").trim().toLowerCase(
 const COLLECTIONS = [
   "projects", "loads", "payments", "daily", "masuls", "settings", "staff", "work",
   "boq", "progress", "invoices", "receipts", "expenses", "suppliers", "suppay",
-  "equipment", "equse", "drivers", "staffpay", "masulpay",
+  "equipment", "equse", "drivers", "staffpay", "masulpay", "prime",
 ];
 const PUB = path.join(__dirname, "public");
 const DB_FILE = path.join(DATA_DIR, "db.json");

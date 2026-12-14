@@ -13,6 +13,7 @@ import projects from "./views/projects.js";
 import project from "./views/project.js";
 import loads from "./views/loads.js";
 import daily from "./views/daily.js";
+import prime from "./views/prime.js";
 import drivers from "./views/drivers.js";
 import staff from "./views/staff.js";
 import equipment from "./views/equipment.js";
@@ -24,13 +25,13 @@ import settings from "./views/settings.js";
 import users, { roleLabel } from "./views/users.js";
 import activity from "./views/activity.js";
 
-const VIEWS = { dashboard, projects, project, loads, daily, drivers, driver: drivers, staff, equipment, expenses, suppliers, supplier: suppliers, invoices, reports, settings, users, activity };
+const VIEWS = { dashboard, projects, project, loads, daily, prime, drivers, driver: drivers, staff, equipment, expenses, suppliers, supplier: suppliers, invoices, reports, settings, users, activity };
 
 // [group, [[route, icon, href, adminOnly, ticketsOnly]]]
 const NAV = [
   ["navOverview", [["dashboard", "dashboard", "#/"]]],
   ["navProjects", [["projects", "road", "#/projects"], ["invoices", "invoice", "#/invoices"]]],
-  ["navSite", [["daily", "daily", "#/daily"], ["loads", "truck", "#/loads", false, true], ["equipment", "equipment", "#/equipment"]]],
+  ["navSite", [["daily", "daily", "#/daily"], ["prime", "spray", "#/prime"], ["loads", "truck", "#/loads", false, true], ["equipment", "equipment", "#/equipment"]]],
   ["navPeople", [["staff", "users", "#/staff"], ["drivers", "driver", "#/drivers", false, true]]],
   ["navFinance", [["expenses", "receipt", "#/expenses"], ["suppliers", "supplier", "#/suppliers"], ["reports", "reports", "#/reports"]]],
   ["navSystem", [["settings", "settings", "#/settings"], ["users", "shield", "#/users", true], ["activity", "activity", "#/activity", true]]],
@@ -42,7 +43,7 @@ const navOn = (x, admin) => (!x[3] || admin) && (!x[4] || store.tickets());
 const tabbar = () => TABBAR.map((x) => (x[0] === "loads" && !store.tickets() ? ["daily", "daily", "#/daily", "dailyTab"] : x));
 // [icon, label, open, "t": only with truck loads by ticket, "d": only without]
 const QUICK_ALL = [
-  ["daily", "addDaily", () => P.dailyForm()], ["truck", "addLoad", () => P.loadForm(), "t"], ["receipt", "addExpense", () => P.expenseForm()], ["meal", "addMeal", () => P.mealForm()],
+  ["daily", "addDaily", () => P.dailyForm()], ["spray", "addPrime", () => P.primeForm()], ["truck", "addLoad", () => P.loadForm(), "t"], ["receipt", "addExpense", () => P.expenseForm()], ["meal", "addMeal", () => P.mealForm()],
   ["wallet", "payMasul", () => P.masulPayForm(), "d"], ["wallet", "payDriver", () => P.driverPayForm(), "t"], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
   ["inbox", "newReceipt", () => P.receiptForm()], ["road", "newProject", () => P.projectForm()],
 ];
