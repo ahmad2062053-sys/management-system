@@ -43,9 +43,9 @@ function dayPanel(s) {
   const yday = s.day === "yesterday", d = yday ? addDays(todayISO(), -1) : todayISO();
   const on = (x) => x.date === d;
   const by = {};
-  const grp = (pid) => (by[pid || ""] = by[pid || ""] || { pid: pid || "", loads: [], work: [], equse: [], exps: [], daily: [], prime: [], who: new Set() });
+  const grp = (pid) => (by[pid || ""] = by[pid || ""] || { pid: pid || "", loads: [], work: [], equse: [], exps: [], daily: [], prime: [], paving: [], who: new Set() });
   const take = (col, key) => store.list(col).filter(on).forEach((x) => { const g = grp(x.project); g[key].push(x); const w = x.createdBy || x.updatedBy; if (w) g.who.add(w); });
-  take("loads", "loads"); take("work", "work"); take("equse", "equse"); take("expenses", "exps"); take("daily", "daily"); take("prime", "prime");
+  take("loads", "loads"); take("work", "work"); take("equse", "equse"); take("expenses", "exps"); take("daily", "daily"); take("prime", "prime"); take("paving", "paving");
   const groups = Object.values(by).map((g) => Object.assign(g, { cost: sum(g.loads, C.loadCost) + sum(g.daily, C.dailyCost) + sum(g.prime, C.primeCost) + sum(g.work, C.workCost) + sum(g.equse, C.equCost) + sum(g.exps, C.expCost) }))
     .sort((a, b) => (a.pid === "") - (b.pid === "") || b.cost - a.cost);
   const all = (k) => groups.flatMap((g) => g[k]);
@@ -72,6 +72,7 @@ function dayPanel(s) {
     const chips = [
       g.loads.length ? chip("truck", loadsTxt(g.loads.length) + (gt ? " · " + tonnes(gt) + " " + t("u_tonneShort") : ""), Array.from(new Set(g.loads.map((l) => L.matLabel(l.material)))).join(sep)) : "",
       ...["prime", "tack"].map((c) => { const xs = g.prime.filter((x) => C.coatOf(x) === c); return xs.length ? chip("spray", t("coat_" + c) + " · " + num(sum(xs, (x) => Number(x.area) || 0)) + " " + t("unit_m2"), xs.map((x) => [x.driver, x.bitT ? tonnes(x.bitT) + " " + t("u_tonneShort") : ""].filter(Boolean).join(" · ")).filter(Boolean).join("\n")) : ""; }),
+      ...C.LAYERS.map((k) => { const xs = g.paving.filter((x) => C.layerOf(x) === k), tt = sum(xs, (x) => Number(x.tonnes) || 0); return xs.length ? chip("roller", t("layer_" + k) + " · " + num(sum(xs, (x) => Number(x.area) || 0)) + " " + t("unit_m2"), tt ? tonnes(tt) + " " + t("u_tonneShort") : "") : ""; }),
       sn ? chip("users", t("nStaff", { n: sn }) + (oh ? " · " + num(oh, 1) + " " + t("otHoursShort") : ""), g.work.map((w) => w.name).filter(Boolean).join(sep)) : "",
       machines.length ? chip("equipment", machines.map(esc).join(sep)) : "",
       meals.length ? chip("meal", Array.from(new Set(meals.map((m) => t("meal_" + m.meal)))).join(" + ") + " · " + compact(sum(meals, C.expCost))) : "",
@@ -124,6 +125,7 @@ function recent() {
   add("receipts", "inbox", (r) => t("actReceipt", { p: C.projectName(r.project) }), (r) => fmtDate(r.date), (r) => money(r.amount, r.cur), () => "#/invoices/receipts");
   add("daily", "daily", (d) => t("actDaily", { m: d.masul || "", p: C.projectName(d.project) }), (d) => fmtDate(d.date), (d) => (C.dailyCost(d) ? money(C.dailyCost(d)) : num(d.count) + " " + t("loadsWord")), () => "#/daily");
   add("prime", "spray", (x) => t("coat_" + C.coatOf(x)) + " · " + C.projectName(x.project), (x) => fmtDate(x.date) + (x.driver ? " · " + x.driver : ""), (x) => num(x.area) + " " + t("unit_m2"), (x) => "#/project/" + x.project + "/prime");
+  add("paving", "roller", (x) => t("layer_" + C.layerOf(x)) + " · " + C.projectName(x.project), (x) => fmtDate(x.date) + (x.station ? " · \u2066" + x.station + "\u2069" : ""), (x) => num(x.area) + " " + t("unit_m2"), (x) => "#/project/" + x.project + "/paving");
   add("invoices", "invoice", (i) => t("actCert", { no: i.no || "", p: C.projectName(i.project) }), (i) => fmtDate(i.date), (i) => money(i.amount, (store.get("projects", i.project) || {}).cur), () => "#/invoices");
   return rows.sort((a, b) => b.at - a.at).slice(0, 8);
 }

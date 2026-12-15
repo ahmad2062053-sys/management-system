@@ -10,7 +10,7 @@ import * as P from "../parts.js";
 import { report } from "../print.js";
 import { recCols } from "./prime.js";
 
-const TABS = ["overview", "boq", "costs", "loads", "daily", "prime", "money"];
+const TABS = ["overview", "boq", "costs", "loads", "daily", "prime", "paving", "money"];
 
 function projMonths(p, em, cm) {
   const keys = Object.keys(Object.assign({}, em, cm)).filter(Boolean).sort();
@@ -42,9 +42,10 @@ function overview(p, st) {
       ${st.daysLeft != null && C.isActive(p) ? " · " + (st.daysLeft >= 0 ? t("daysLeft", { n: st.daysLeft }) : `<span class="v-bad">${t("daysOver", { n: -st.daysLeft })}</span>`) : ""}</div>
       ${months.length ? `<div class="mt2">${legend([{ name: t("workDone"), color: "--series-1" }, { name: t("costs"), color: "--series-2" }])}<div class="mt">${columns({ labels: months.map((k) => monthLabel(k)), series: [{ name: t("workDone"), color: "--series-1", values: months.map((k) => em[k] || 0) }, { name: t("costs"), color: "--series-2", values: months.map((k) => cm[k] || 0) }], tipFmt: (v) => money(v), height: 200 })}</div></div>` : ""}
     `)}
-    ${card(t("costBreakdown"), bd.length ? hbars(bd, { fmt: (v) => compact(v), color: "--series-2" }) : empty({ ic: "receipt", title: t("noCostsYet") }), { sub: money(st.costs.total), actions: `<a class="btn btn-ghost btn-sm" href="#/project/${p.id}/costs">${t("details")}${icon("next", "flip")}</a>` })}
+    ${P.stagesCard(p)}
   </div>
   <div class="grid g-2 mt">
+    ${card(t("costBreakdown"), bd.length ? hbars(bd, { fmt: (v) => compact(v), color: "--series-2" }) : empty({ ic: "receipt", title: t("noCostsYet") }), { sub: money(st.costs.total), actions: `<a class="btn btn-ghost btn-sm" href="#/project/${p.id}/costs">${t("details")}${icon("next", "flip")}</a>` })}
     ${card(t("projectInfo"), kv([
       [t("client"), esc(p.client || "")], [t("contractNo"), esc(p.contractNo || "")], [t("location"), esc([p.loc, P.govLabel(p.gov)].filter(Boolean).join(" · "))],
       [t("unitPrice"), p.price ? money(p.price, cur) + " / " + unitTxt : ""], [t("contractQty"), C.contractQty(p) ? num(C.contractQty(p), 2) + " " + unitTxt : ""],
@@ -54,6 +55,8 @@ function overview(p, st) {
       [t("deadline"), p.deadline ? `<span dir="ltr">${fmtDate(p.deadline)}</span>` : ""], [t("warranty"), esc(p.war || "")],
       [t("retentionPct"), p.retention !== "" && p.retention != null ? num(p.retention, 2) + "%" : ""], [t("budget"), p.budget ? money(p.budget, cur) : ""],
     ]) + (p.note ? `<div class="mt muted">${esc(p.note)}</div>` : ""), { actions: store.canEdit() ? btn(t("edit"), { kind: "ghost", sm: true, icon: "edit", act: "edit" }) : "" })}
+  </div>
+  <div class="grid g-2 mt">
     ${card(t("contractPhoto"), p.photoId ? photo(p.photoId) : empty({ ic: "image", title: t("noPhoto") }))}
   </div>`;
 }
@@ -172,6 +175,21 @@ function primeTab(p, s) {
       empty: empty({ ic: "spray", title: t("noPrimeYet"), text: t("primeEmptyText"), action: store.canEdit() ? btn(t("addPrime"), { kind: "primary", icon: "plus", act: "addPrime" }) : "" }),
     })
     + (recs.length ? `<div class="mt">${card(t("receiptsTab"), table({ rows: recs, act: "editTankRec", cols: recCols({ project: false }), foot: [t("total"), "", "", "", money(sum(recs, C.expCost))] }), { flush: true })}</div>` : "");
+}
+function pavingTab(p, s) {
+  const rows = C.projectPaving(p.id).filter((x) => inRange(x.date, s.from, s.to)).sort(byDateDesc), tt = C.pavingTotals(rows);
+  const road = Number(p.area) || 0;
+  const sm = (label, value, sub) => `<div class="sum"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  const lay = (k) => sm(t("layer_" + k), `<span class="nowrap">${num(tt[k])} ${t("unit_m2")}</span>`, [road && tt[k] ? pct(tt[k] / road) : "", tt[k + "T"] ? tonnes(tt[k + "T"]) + " " + t("u_tonneShort") : ""].filter(Boolean).map((x) => `<span class="nowrap">${x}</span>`).join("\u00a0· "));
+  return filters([
+    { type: "date", k: "from", label: t("from"), v: s.from },
+    { type: "date", k: "to", label: t("to"), v: s.to },
+  ]) + (rows.length ? `<div class="sumbar">${lay("stab")}${lay("binder")}${sm(t("pvTonnes"), tonnes(tt.t))}${sm(t("workDays"), num(tt.days))}</div>` : "")
+    + `<div class="daily-grid"><div class="dg-main">${table({
+      rows, act: "editPaving", cols: P.pavingCols({ project: false }), limit: s.limit || 100,
+      foot: [t("total"), "", `<span class="nowrap">${num(tt.area)} ${t("unit_m2")}</span>`, "", tt.t ? `<span class="nowrap">${tonnes(tt.t)} ${t("u_tonneShort")}</span>` : ""],
+      empty: empty({ ic: "roller", title: t("noPavingYet"), text: t("pavingEmptyText"), action: store.canEdit() ? btn(t("addPaving"), { kind: "primary", icon: "plus", act: "addPaving" }) : "" }),
+    })}</div><div class="dg-acc">${P.stagesCard(p)}</div></div>`;
 }
 function dailyTab(p, s) {
   const rows = store.list("daily").filter((d) => d.project === p.id && inRange(d.date, s.from, s.to)).sort(byDateDesc);
@@ -304,6 +322,8 @@ export function printProject(p, from = "", to = "") {
       { kv: [[t("contractValue"), money(st.contract.value, cur)], [t("workDone"), money(st.earned) + (st.workPct != null ? " · " + pct(st.workPct) : "")], [t("timeUsed"), st.timePct != null ? pct(st.timePct) : "—"], [t("totalCosts"), money(c.total)], [t("profit"), money(st.profit)], [t("margin"), st.margin != null ? pct(st.margin) : "—"], [t("certified"), money(st.money.certified)], [t("received"), money(st.money.received)], [t("receivable"), money(st.money.receivable)]] },
       { title: t("costBreakdown"), cols: [{ label: t("costType") }, { label: t("amount"), cls: "num" }, { label: "%", cls: "num" }], rows: C.breakdown(c).map(([k, v]) => [L.costLabel(k), num(v), c.total ? pct(v / c.total) : ""]), foot: [t("total"), money(c.total), "100%"] },
       items.length ? { title: t("boq"), cols: [{ label: t("itemNo") }, { label: t("description") }, { label: t("unit") }, { label: t("contractQty"), cls: "num" }, { label: t("executedQty"), cls: "num" }, { label: "%", cls: "num" }, { label: t("doneValue"), cls: "num" }], rows: items.map((i) => { const d = C.itemDone(i); return [esc(i.code || ""), esc(i.desc), L.unitLabel(i.unit), num(i.qty, 2), num(d, 2), i.qty ? pct(d / i.qty) : "", num(d * (Number(i.rate) || 0))]; }) } : null,
+      { title: t("roadStages"), cols: [{ label: "#" }, { label: t("layer") }, { label: t("from") }, { label: t("to") }, { label: t("quantity"), cls: "num" }, { label: "%", cls: "num" }, { label: t("status") }],
+        rows: C.roadStages(p).map((x, i) => [num(i + 1), x.label, fmtDate(x.first), fmtDate(x.last), x.key === "subbase" ? (x.del && x.del.t ? tonnes(x.del.t) + " " + t("u_tonneShort") : "") : x.area ? num(x.area) + " " + t("unit_m2") + (x.t ? " · " + tonnes(x.t) + " " + t("u_tonneShort") : "") : "", x.pct != null && x.area ? pct(x.pct) : "", t({ done: "stgDone", on: "stgOn", not: "stgNot" }[x.state])]) },
       { title: t("loadsByMaterial") + ` (${t("nDays", { n: days })})`, cols: [{ label: t("material") }, { label: t("loadCount"), cls: "num" }, { label: t("quantity"), cls: "num" }, { label: t("haulCost"), cls: "num" }], rows: Object.values(byMat).map((x) => [esc(L.matLabel(x.m)), num(x.n), (x.u === "meter" ? num(x.q, 2) : tonnes(x.q)) + " " + L.loadUnit(x.u), num(x.v)]), foot: [t("total"), num(sum(loads, (l) => l.n)), P.loadTotals(loads).qtyText, money(sum(loads, (l) => l.cost))] },
       { title: t("laborSummary"), cols: [{ label: t("staffMember") }, { label: t("days"), cls: "num" }, { label: t("otHours"), cls: "num" }, { label: t("total"), cls: "num" }], rows: labor.map((a) => [esc(a.name), num(a.days, 2), num(a.otH, 1), num(a.total)]), foot: [t("total"), num(sum(labor, (a) => a.days), 2), num(sum(labor, (a) => a.otH), 1), money(sum(labor, (a) => a.total))] },
     ].filter(Boolean),
@@ -337,10 +357,11 @@ export default {
       store.tickets() ? { key: "loads", label: t("loads"), href: base + "loads", ic: "truck", count: C.projectLoads(p.id).length } : null,
       { key: "daily", label: t("daily"), href: base + "daily", ic: "daily" },
       { key: "prime", label: t("prime"), href: base + "prime", ic: "spray", count: C.projectPrime(p.id).length || undefined },
+      { key: "paving", label: t("paving"), href: base + "paving", ic: "roller", count: C.projectPaving(p.id).length || undefined },
       { key: "money", label: t("clientMoney"), href: base + "money", ic: "wallet" },
     ].filter(Boolean), tab);
-    const body = tab === "overview" ? overview(p, st) : tab === "boq" ? boqTab(p, s) : tab === "costs" ? costsTab(p, s) : tab === "loads" ? loadsTab(p, s) : tab === "daily" ? dailyTab(p, s) : tab === "prime" ? primeTab(p, s) : moneyTab(p, st);
-    const tabAct = ed ? { loads: btn(t("addLoad"), { kind: "primary", icon: "plus", act: "addLoad", sm: true }), daily: btn(t("addDaily"), { kind: "primary", icon: "plus", act: "addDaily", sm: true }), prime: btn(t("addPrime"), { kind: "primary", icon: "plus", act: "addPrime", sm: true }) }[tab] || "" : "";
+    const body = tab === "overview" ? overview(p, st) : tab === "boq" ? boqTab(p, s) : tab === "costs" ? costsTab(p, s) : tab === "loads" ? loadsTab(p, s) : tab === "daily" ? dailyTab(p, s) : tab === "prime" ? primeTab(p, s) : tab === "paving" ? pavingTab(p, s) : moneyTab(p, st);
+    const tabAct = ed ? { loads: btn(t("addLoad"), { kind: "primary", icon: "plus", act: "addLoad", sm: true }), daily: btn(t("addDaily"), { kind: "primary", icon: "plus", act: "addDaily", sm: true }), prime: btn(t("addPrime"), { kind: "primary", icon: "plus", act: "addPrime", sm: true }), paving: btn(t("addPaving"), { kind: "primary", icon: "plus", act: "addPaving", sm: true }) }[tab] || "" : "";
     return head + tb + (tabAct ? `<div class="row" style="justify-content:flex-end;margin:-6px 0 12px">${tabAct}</div>` : "") + body;
   },
   actions: {
@@ -380,6 +401,8 @@ export default {
     addPrime: (d, ctx) => P.primeForm({ project: ctx.p[0] }),
     editPrime: (d) => P.primeForm(store.get("prime", d.id)),
     editTankRec: (d) => P.tankRecForm(store.get("expenses", d.id)),
+    addPaving: (d, ctx) => P.pavingForm({ project: ctx.p[0] }),
+    editPaving: (d) => P.pavingForm(store.get("paving", d.id)),
     editLoad: (d) => P.loadForm(store.get("loads", d.id)),
     addDaily: (d, ctx) => P.dailyForm({ project: ctx.p[0] }),
     editDaily: (d) => P.dailyForm(store.get("daily", d.id)),

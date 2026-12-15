@@ -3,8 +3,8 @@ import { t } from "./i18n.js";
 import * as store from "./store.js";
 import * as C from "./calc.js";
 import * as L from "./lists.js";
-import { openForm, setField, badge, photo, icon, toast } from "./ui.js";
-import { esc, money, num, qty, fmtDate, todayISO, tonnes, sum } from "./util.js";
+import { openForm, setField, badge, photo, icon, toast, card, progress } from "./ui.js";
+import { esc, money, num, qty, fmtDate, todayISO, tonnes, sum, pct } from "./util.js";
 
 const pv = (rows) => rows.map(([k, v, cls]) => `<div class="pv-row ${cls || ""}"><span>${k}</span><b>${v}</b></div>`).join("");
 const keepOpt = (opts, v) => (v && !opts.some((o) => String(o[0]) === String(v)) ? opts.concat([[v, v]]) : opts);
@@ -303,6 +303,102 @@ export function tankRecForm(e = {}) {
     },
     saveNew: (v) => ({ tk: v.tk, date: v.date, project: v.project, source: v.source, price: v.price }),
     onDelete: remover("expenses", id),
+  });
+}
+
+// ---------- asphalt layers: stabilizer (on the prime coat) & binder (on the tack coat) ----------
+export const layerBadge = (x) => badge(t("layer_" + C.layerOf(x)), C.layerOf(x) === "binder" ? "asphalt" : "");
+export const pavingCols = ({ project = true } = {}) => [
+  { label: t("date"), get: (x) => `<span class="nowrap" dir="ltr">${fmtDate(x.date)}</span>` },
+  project ? { label: t("project"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(C.projectName(x.project))}</span><span>${layerBadge(x)}</span></div>` }
+    : { label: t("layer"), get: (x) => layerBadge(x) },
+  { label: t("primeArea"), cls: "num", get: (x) => `<div class="cell-2"><span class="nowrap"><b>${num(x.area)}</b> ${t("unit_m2")}</span><span class="t-sub nowrap" dir="ltr">${esc(x.station || "")}</span></div>` },
+  { label: t("pvThick"), cls: "num", get: (x) => (x.thick ? num(x.thick, 1) : "") },
+  { label: t("pvTonnes"), cls: "num", get: (x) => `<div class="cell-2"><span class="nowrap">${x.tonnes ? tonnes(x.tonnes) + " " + t("u_tonneShort") : ""}</span><span class="t-sub nowrap">${x.loads ? num(x.loads) + " " + t(Number(x.loads) === 1 ? "loadWord1" : "loadsWord") : ""}</span></div>` },
+];
+// The road's stages in the order they are done, each with its dates, quantity and share of the road area
+const STAGE_TAB = { subbase: "daily", prime: "prime", stab: "paving", tack: "prime", binder: "paving" };
+const STAGE_TONE = { done: "good", on: "info", not: "" };
+const STAGE_TXT = { done: "stgDone", on: "stgOn", not: "stgNot" };
+export function stagesCard(p, { title = t("roadStages") } = {}) {
+  const S = C.roadStages(p), base = "#/project/" + p.id + "/";
+  const tn = (v) => tonnes(v) + " " + t("u_tonneShort");
+  const li = (x, i) => {
+    const dates = x.first ? `<span dir="ltr" class="nowrap">${fmtDate(x.first)}${x.last && x.last !== x.first ? " – " + fmtDate(x.last) : ""}</span>` : "";
+    let v = "", sub = [];
+    if (x.key === "subbase") {
+      if (x.del && (x.del.t || x.del.m)) v = [x.del.t ? tn(x.del.t) : "", x.del.m ? num(x.del.m, 2) + " " + t("u_meterShort") : ""].filter(Boolean).join(" + ");
+      if (x.del && x.del.n) sub.push(num(x.del.n) + " " + t(x.del.n === 1 ? "loadWord1" : "loadsWord"));
+    } else {
+      if (x.area) v = num(x.area) + " " + t("unit_m2");
+      if (x.t) sub.push(t("pvLaid") + " " + tn(x.t));
+      if (x.del && x.del.t) sub.push(t("pvDelivered") + " " + tn(x.del.t));
+    }
+    const bar = x.pct != null && x.state !== "not" ? `<div class="stg-bar">${progress(x.pct, x.state === "done" ? "good" : "brand", t("ofRoadArea", { p: pct(x.pct) }))}<small>${t("ofRoadArea", { p: pct(x.pct) })}</small></div>` : "";
+    return `<a class="stg s-${x.state}" href="${base + STAGE_TAB[x.key]}">
+      <span class="stg-dot">${x.state === "done" ? icon("check") : i + 1}</span>
+      <div class="stg-b"><div class="stg-t"><b>${x.label}</b>${badge(t(STAGE_TXT[x.state]), STAGE_TONE[x.state])}</div>${dates || sub.length ? `<div class="stg-s">${[dates].concat(sub.map((x) => `<span class="nowrap">${x}</span>`)).filter(Boolean).join("\u00a0· ")}</div>` : ""}${bar}</div>
+      <div class="stg-v">${v}</div>
+    </a>`;
+  };
+  return card(title, `<div class="stages">${S.map(li).join("")}</div>`, { sub: t("roadStagesHint") + (Number(p.area) ? " · " + t("roadArea") + ": " + num(p.area) : "") });
+}
+export function pavingForm(x = {}) {
+  const id = x.id;
+  const prev = store.list("paving").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const proj = (pid) => store.get("projects", pid) || {};
+  // width and thickness come from the last entry of the same project and layer, else from the project
+  const like = (v) => prev.find((p) => p.id !== id && p.project === v.project && C.layerOf(p) === (v.layer === "binder" ? "binder" : "stab")) || {};
+  const widthOf = (v) => like(v).width || proj(v.project).width || "";
+  const thickOf = (v) => like(v).thick || proj(v.project).thick || "";
+  const value = Object.assign(id ? {} : { date: todayISO(), layer: (prev[0] || {}).layer || "stab" }, x);
+  if (!id) { if (value.width == null || value.width === "") value.width = widthOf(value); if (value.thick == null || value.thick === "") value.thick = thickOf(value); }
+  const r2 = (n) => Math.round(n * 100) / 100;
+  openForm({
+    title: id ? t("editPaving") : t("newPaving"),
+    value,
+    fields: [
+      { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, x.project) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "layer", label: t("layer"), type: "select", blank: false, opts: C.LAYERS.map((l) => [l, t("layer_" + l)]) },
+      { k: "station", label: t("pvStation"), ltr: true, hint: t("pvStationHint") },
+      { k: "len", label: t("pvLength"), type: "qty" },
+      { k: "width", label: t("pvWidth"), type: "qty" },
+      { k: "area", label: t("primeArea"), type: "qty", req: true, hint: t("pvAreaHint") },
+      { k: "thick", label: t("pvThick"), type: "qty" },
+      { k: "tonnes", label: t("pvTonnes"), type: "qty", comma: true, hint: t("pvTonnesHint") },
+      { k: "loads", label: t("loadCount"), type: "int" },
+      { k: "note", label: t("note"), type: "textarea", span: 2 },
+    ],
+    onInput: (v, root, key) => {
+      let ch = false, w = v.width;
+      if (!id && (key === "project" || key === "layer")) {
+        const nw = widthOf(v), nt = thickOf(v);
+        if (nw !== "" && String(nw) !== String(v.width)) { setField(root, "width", nw, "qty"); w = nw; ch = true; }
+        if (nt !== "" && String(nt) !== String(v.thick)) { setField(root, "thick", nt, "qty"); ch = true; }
+      }
+      if (["len", "width", "project", "layer"].includes(key) && Number(v.len) > 0 && Number(w) > 0) {
+        const a = r2(v.len * w);
+        if (a !== v.area) { setField(root, "area", a, "qty"); ch = true; }
+      }
+      return ch;
+    },
+    preview: (v) => {
+      const k = v.layer === "binder" ? "binder" : "stab", area = Number(v.area) || 0, tn = Number(v.tonnes) || 0, th = Number(v.thick) || 0;
+      const rows = [[t("layer_" + k), t("layerOn_" + k)]];
+      if (area) rows.push([t("primeArea"), num(area) + " " + t("unit_m2")]);
+      if (area && tn) rows.push([t("kgPerM2"), num((tn * 1000) / area)]);
+      if (area && tn && th) rows.push([t("pvDensity"), num(tn / ((area * th) / 100), 2)]);
+      const road = Number(proj(v.project).area) || 0;
+      if (v.project && area) {
+        const done = sum(C.projectPaving(v.project).filter((y) => y.id !== id && C.layerOf(y) === k), (y) => Number(y.area) || 0) + area;
+        rows.push([t("layer_" + k) + " · " + t("total"), num(done) + " " + t("unit_m2") + (road ? " · " + t("ofRoadArea", { p: pct(done / road) }) : ""), "total"]);
+      }
+      return pv(rows);
+    },
+    onSubmit: (v) => save("paving", id)(Object.assign({}, v, { layer: v.layer === "binder" ? "binder" : "stab", station: String(v.station || "").trim() })),
+    saveNew: (v) => ({ project: v.project, date: v.date, layer: v.layer, width: v.width, thick: v.thick }),
+    onDelete: remover("paving", id),
   });
 }
 

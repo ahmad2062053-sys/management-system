@@ -4,7 +4,7 @@ import * as store from "../store.js";
 import * as C from "../calc.js";
 import * as L from "../lists.js";
 import { pageHead, seg, filters, icon } from "../ui.js";
-import { esc, money, num, pct, fmtDate, periodRange, lastMonths, monthLabel, sum, tonnes, inRange, esc as e2 } from "../util.js";
+import { esc, money, num, pct, fmtDate, periodRange, lastMonths, monthLabel, sum, tonnes, inRange, todayISO, esc as e2 } from "../util.js";
 import { report } from "../print.js";
 
 const REPORTS = [
@@ -12,6 +12,7 @@ const REPORTS = [
   ["monthly", "calendar", "rpMonthly", "rpMonthlySub"],
   ["costs", "receipt", "rpCosts", "rpCostsSub"],
   ["materials", "box", "rpMaterials", "rpMaterialsSub"],
+  ["stages", "roller", "roadStages", "rpStagesSub"],
   ["masuls", "hat", "masulAccounts", "rpMasulsSub"],
   ["drivers", "driver", "rpDrivers", "rpDriversSub", true],
   ["payroll", "users", "rpPayroll", "rpPayrollSub"],
@@ -83,6 +84,23 @@ function run(key, s) {
         blocks: [{ cols: [{ label: t("project") }, { label: t("material") }, { label: t("loadCount"), cls: "num" }, { label: t("quantity"), cls: "num" }, { label: t("haulCost"), cls: "num" }], rows: rows.map((x) => [esc(C.projectName(x.p)), esc(L.matLabel(x.m)), num(x.n), (x.u === "meter" ? num(x.q, 2) : tonnes(x.q)) + " " + L.loadUnit(x.u), num(x.v)]), foot: [t("total"), "", num(sum(rows, (x) => x.n)), "", money(sum(rows, (x) => x.v))] }],
         csv: { name: "materials", rows: [[t("project"), t("material"), t("loadCount"), t("unit"), t("quantity"), t("haulCost")]].concat(rows.map((x) => [C.projectName(x.p), L.matLabel(x.m), x.n, L.loadUnit(x.u), x.q, x.v])) },
         filename: "material_deliveries",
+      });
+    }
+    case "stages": {
+      // where each road stands today: every stage's quantity, share of the road area and state (all dates)
+      const rows = projects.map((p) => ({ p, S: C.roadStages(p) })).filter((x) => C.isActive(x.p) || x.S.some((g) => g.state !== "not"));
+      const st = { done: "stgDone", on: "stgOn", not: "stgNot" };
+      const cell = (g) => {
+        if (g.state === "not") return "—";
+        const q = g.key === "subbase" ? (g.del && g.del.t ? tonnes(g.del.t) + " " + t("u_tonneShort") : "") : g.area ? num(g.area) + " " + t("unit_m2") : "";
+        return [q, g.pct != null && g.area ? pct(g.pct) : "", `<small>${t(st[g.state])}${g.last ? ` · <span dir="ltr">${fmtDate(g.last)}</span>` : ""}</small>`].filter(Boolean).join("<br>");
+      };
+      const heads = rows.length ? rows[0].S.map((g) => ({ label: g.label, cls: "num" })) : [];
+      return R({
+        title: t("roadStages"), subtitle: `<span dir="ltr">${fmtDate(todayISO())}</span>` + (s.project ? " · " + esc(C.projectName(s.project)) : ""),
+        blocks: [{ cols: [{ label: t("project") }, { label: t("roadArea"), cls: "num" }].concat(heads), rows: rows.map(({ p, S }) => [esc(p.name), p.area ? num(p.area) : ""].concat(S.map(cell))) }],
+        csv: { name: "road_stages", rows: [[t("project"), t("roadArea")].concat(heads.map((h) => h.label))].concat(rows.map(({ p, S }) => [p.name, p.area || ""].concat(S.map((g) => (g.key === "subbase" ? (g.del ? g.del.t : "") : g.area) || "")))) },
+        filename: "road_stages",
       });
     }
     case "masuls": {

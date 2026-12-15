@@ -24,6 +24,7 @@ function index() {
     exp: by(store.list("expenses"), "project"),
     daily: by(store.list("daily"), "project"),
     prime: by(store.list("prime"), "project"),
+    paving: by(store.list("paving"), "project"),
     boq: by(store.list("boq"), "project"),
     prog: by(store.list("progress"), "project"),
     inv: by(store.list("invoices"), "project"),
@@ -37,6 +38,7 @@ export const projectEquse = (pid) => index().equse[pid] || [];
 export const projectExp = (pid) => index().exp[pid] || [];
 export const projectDaily = (pid) => index().daily[pid] || [];
 export const projectPrime = (pid) => index().prime[pid] || [];
+export const projectPaving = (pid) => index().paving[pid] || [];
 export const projectBoq = (pid) => (index().boq[pid] || []).slice().sort((a, b) => String(a.code || "").localeCompare(String(b.code || ""), undefined, { numeric: true }) || (a.createdAt || 0) - (b.createdAt || 0));
 export const projectProg = (pid) => index().prog[pid] || [];
 export const projectInv = (pid) => index().inv[pid] || [];
@@ -80,6 +82,19 @@ export function tankTotals(list) {
     if (e.tk !== "repair") o[e.tk] += Number(e.qty) || 0; else o.repair += v;
     o.amount += v; o.by[e.tk] = (o.by[e.tk] || 0) + v;
   });
+  return o;
+}
+// Asphalt layers laid by the paver: stabilizer (on the prime coat), then binder (on the tack coat)
+export const LAYERS = ["stab", "binder"];
+export const layerOf = (x) => (x.layer === "binder" ? "binder" : "stab");
+export function pavingTotals(list) {
+  const o = { n: list.length, area: 0, t: 0, stab: 0, binder: 0, stabT: 0, binderT: 0, loads: 0, days: 0 };
+  const dd = new Set();
+  list.forEach((x) => {
+    const a = Number(x.area) || 0, tn = Number(x.tonnes) || 0, k = layerOf(x);
+    o.area += a; o.t += tn; o[k] += a; o[k + "T"] += tn; o.loads += Number(x.loads) || 0; if (x.date) dd.add(x.date);
+  });
+  o.days = dd.size;
   return o;
 }
 export const isActive = (p) => p.active !== false;
@@ -130,6 +145,34 @@ export function earnedByMonth(p) {
   } else {
     projectProg(p.id).forEach((g) => { if (!g.item) add(g.date, (Number(g.qty) || 0) * (Number(p.price) || 0) * f); });
   }
+  return out;
+}
+
+// ---------- the road's stages, in the order they are done ----------
+// sub-base (deliveries) → prime coat → stabilizer → tack coat → binder. A stage is done when its m² reach the
+// road area, or when the project is finished.
+export function roadStages(p) {
+  const pid = p.id, road = Number(p.area) || 0, del = deliveries(pid);
+  const span = (dates) => dates.filter(Boolean).reduce((o, d) => ({ first: !o.first || d < o.first ? d : o.first, last: d > o.last ? d : o.last }), { first: "", last: "" });
+  const delOf = (m) => { const xs = del.filter((d) => d.material === m); return { n: sum(xs, (d) => d.n), t: sum(xs.filter((d) => d.unit !== "meter"), (d) => d.qty), m: sum(xs.filter((d) => d.unit === "meter"), (d) => d.qty), dates: xs.map((d) => d.date) }; };
+  const pr = projectPrime(pid), pv = projectPaving(pid);
+  const stage = (key, label, xs, o = {}) => {
+    const dl = o.mat ? delOf(o.mat) : null, area = o.noArea ? 0 : sum(xs, (x) => Number(x.area) || 0);
+    const sp = span(xs.map((x) => x.date).concat(dl ? dl.dates : []));
+    const started = xs.length > 0 || !!(dl && (dl.n || dl.t || dl.m));
+    const pct = !o.noArea && road ? area / road : null;
+    const state = !started ? "not" : (pct != null && pct >= 0.995) || !isActive(p) ? "done" : "on";
+    return Object.assign({ key, label, n: xs.length, area, t: sum(xs, (x) => Number(x.tonnes) || 0), del: dl, pct, state }, sp);
+  };
+  const out = [
+    stage("subbase", t("matSubbase"), [], { mat: "Sub-base", noArea: true }),
+    stage("prime", t("coat_prime"), pr.filter((x) => coatOf(x) === "prime")),
+    stage("stab", t("layer_stab"), pv.filter((x) => layerOf(x) === "stab"), { mat: "Stabilizer" }),
+    stage("tack", t("coat_tack"), pr.filter((x) => coatOf(x) === "tack")),
+    stage("binder", t("layer_binder"), pv.filter((x) => layerOf(x) === "binder"), { mat: "Binder" }),
+  ];
+  // a layer can only be finished on top of a finished one
+  for (let i = out.length - 2; i >= 0; i--) if (out[i + 1].state === "done") out[i].state = "done";
   return out;
 }
 
