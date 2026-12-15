@@ -170,63 +170,146 @@ export function masulPayForm(p = {}) {
   });
 }
 
-// ---------- prime coat ----------
+// ---------- prime / tack coat ----------
+const staffByName = (n) => { n = String(n || "").trim(); return n ? store.list("staff").find((x) => String(x.name || "").trim() === n) : null; };
+const bitTxt = (x) => (x.bitT ? tonnes(x.bitT) + " " + t("u_tonneShort") : x.bit ? num(x.bit) + " " + t("litreShort") : "");
+const kerTxt = (x) => (x.kerB ? num(x.kerB, 1) + " " + t("u_barrel") : x.ker ? num(x.ker) + " " + t("litreShort") : "");
+export const coatBadge = (x) => badge(t("coat_" + C.coatOf(x)), C.coatOf(x) === "tack" ? "info" : "brand");
 export const primeCols = ({ project = true } = {}) => [
   { label: t("date"), get: (x) => `<span class="nowrap" dir="ltr">${fmtDate(x.date)}</span>` },
-  project ? { label: t("project"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(C.projectName(x.project))}</span><span class="t-sub">${[x.driver ? esc(x.driver) : "", x.days ? C.daysTxt(x.days) : ""].filter(Boolean).join(" · ")}</span></div>` }
-    : { label: t("primeDriver"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(x.driver || "")}</span><span class="t-sub">${x.days ? C.daysTxt(x.days) : ""}</span></div>` },
+  project ? { label: t("project"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(C.projectName(x.project))}</span><span>${coatBadge(x)}</span></div>` }
+    : { label: t("coat"), get: (x) => coatBadge(x) },
   { label: t("primeArea"), cls: "num", get: (x) => `<span class="nowrap"><b>${num(x.area)}</b> ${t("unit_m2")}</span>` },
-  { label: t("primeMatTotal"), cls: "num", get: (x) => `<div class="cell-2"><span>${x.bit ? num(x.bit) + " " + t("litreShort") : ""}</span><span class="t-sub">${x.ker ? t("primeKer").split(" (")[0] + " " + num(x.ker) + " " + t("litreShort") : ""}</span></div>` },
-  { label: t("cost"), cls: "num", get: (x) => { const v = C.primeCost(x); return `<div class="cell-2"><b>${v ? num(v) : ""}</b><span class="t-sub">${v && x.area ? num(v / x.area) + " / " + t("unit_m2") : ""}</span></div>`; } },
+  { label: t("tk_bitumen"), cls: "num", get: (x) => `<div class="cell-2"><span class="nowrap">${bitTxt(x)}</span><span class="t-sub">${kerTxt(x) ? t("tk_kerosene") + " " + kerTxt(x) : ""}</span></div>` },
+  { label: t("primeDriver"), get: (x) => `<div class="cell-2"><span>${esc(x.driver || "")}</span><span class="t-sub">${x.driver ? (x.staff ? t("ourStaff") : C.primeWage(x) ? money(C.primeWage(x)) : "") : ""}</span></div>` },
 ];
+
+// A driver on our staff: his day of spraying is a day of attendance (created once, never twice)
+const wid = (date, sid) => "w_" + date + "_" + sid;
+async function primeAttendance(old, cur, selfId) {
+  const others = (x) => store.list("prime").some((p) => p.id !== selfId && p.staff === x.staff && p.date === x.date);
+  if (old && old.staff) {
+    const w = store.get("work", wid(old.date, old.staff));
+    const moved = !cur || cur.staff !== old.staff || cur.date !== old.date;
+    if (w && w.src === "prime" && !others(old)) {
+      if (moved) await store.del("work", w.id);
+      else if (cur.project && w.project !== cur.project) await store.put("work", w.id, Object.assign({}, w, { project: cur.project }));
+    }
+  }
+  if (cur && cur.staff && cur.date) {
+    const has = store.list("work").some((w) => w.staff === cur.staff && w.date === cur.date);
+    const st = store.get("staff", cur.staff);
+    if (!has && st) await store.put("work", wid(cur.date, cur.staff), { staff: st.id, name: st.name, wage: Number(st.daily) || 0, date: cur.date, project: cur.project, share: 1, ot: 0, src: "prime" });
+  }
+}
 export function primeForm(x = {}) {
   const id = x.id;
   const prev = store.list("prime").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const drivers = Array.from(new Set(prev.map((p) => p.driver).filter(Boolean)));
+  const names = Array.from(new Set(store.list("staff").filter((s) => s.active !== false).map((s) => s.name).concat(prev.map((p) => p.driver)).filter(Boolean)));
   const last = prev[0] || {};
   openForm({
     title: id ? t("editPrime") : t("newPrime"),
-    value: Object.assign(id ? {} : { date: todayISO(), days: 1, driver: last.driver || "", wage: last.wage || "", bitPrice: last.bitPrice || "", kerPrice: last.kerPrice || "" }, x),
+    value: Object.assign(id ? {} : { date: todayISO(), coat: last.coat || "prime", driver: last.driver || "", wage: last.staff ? "" : last.wage || "" }, x, { coat: x.coat || (id ? "prime" : last.coat || "prime") }),
     fields: [
       { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, x.project) },
       { k: "date", label: t("date"), type: "date", req: true },
+      { k: "coat", label: t("coat"), type: "select", blank: false, opts: [["prime", t("coat_prime")], ["tack", t("coat_tack")]] },
       { k: "area", label: t("primeArea"), type: "qty", req: true, hint: t("primeAreaHint") },
-      { k: "driver", label: t("primeDriver"), type: "list", opts: drivers },
-      { k: "bit", label: t("primeBit"), type: "qty", hint: t("primeBitHint") },
-      { k: "bitPrice", label: t("pricePerLitre"), type: "money", hint: t("optionalPrice") },
-      { k: "ker", label: t("primeKer"), type: "qty", hint: t("primeKerHint") },
-      { k: "kerPrice", label: t("pricePerLitre"), type: "money", hint: t("optionalPrice") },
-      { k: "days", label: t("primeDays"), type: "qty", hint: t("primeDaysHint") },
-      { k: "wage", label: t("dailyWage"), type: "money" },
+      { k: "bitT", label: t("bitT"), type: "qty", comma: true, hint: t("bitTHint") },
+      { k: "kerB", label: t("kerB"), type: "qty", hint: t("kerBHint"), show: (v) => v.coat !== "tack" },
+      { k: "driver", label: t("primeDriver"), type: "list", opts: names, hint: t("primeDriverHint") },
+      { k: "wage", label: t("driverWage"), type: "money", hint: t("driverWageHint"), show: (v) => !staffByName(v.driver) },
       { k: "note", label: t("note"), type: "textarea", span: 2 },
     ],
-    // a driver who worked before brings his daily wage with him
+    // a hired driver who worked before brings his daily wage with him
     onInput: (v, root, key) => {
-      if (key !== "driver" || !v.driver) return false;
-      const p = prev.find((p) => p.driver === v.driver && p.wage);
+      if (key !== "driver" || !v.driver || staffByName(v.driver)) return false;
+      const p = prev.find((p) => p.driver === v.driver && p.wage && !p.staff);
       if (!p || p.wage === v.wage) return false;
       setField(root, "wage", p.wage, "money");
       return true;
     },
     preview: (v) => {
-      const w = C.primeWage(v), m = C.primeMat(v), area = Number(v.area) || 0, rows = [];
+      const c = v.coat === "tack" ? "tack" : "prime", area = Number(v.area) || 0, rows = [[t("coat_" + c), t("coatMix_" + c)]];
       if (area) rows.push([t("primeArea"), num(area) + " " + t("unit_m2")]);
-      if (area && v.bit) rows.push([t("primeRate"), num(v.bit / area, 2) + " " + t("litreShort")]);
-      if (w) rows.push([t("primeWageTotal") + " · " + C.daysTxt(v.days), money(w)]);
-      if (m) rows.push([t("primeMatTotal"), money(m)]);
-      if (w + m) rows.push([t("total"), money(w + m), "total"]);
-      if (w + m && area) rows.push([t("costPerM2"), money(Math.round((w + m) / area))]);
-      return rows.length ? pv(rows) : "";
+      if (area && v.bitT) rows.push([t("kgPerM2"), num((v.bitT * 1000) / area, 2)]);
+      const st = staffByName(v.driver);
+      if (!st && v.wage) rows.push([t("driverWage"), money(v.wage), "total"]);
+      let note = "";
+      if (st) {
+        const has = store.list("work").some((w) => w.staff === st.id && w.date === v.date && !(w.src === "prime" && id && x.staff === st.id && x.date === v.date));
+        note = `<div class="hint" style="margin-top:8px">${icon("users")} ${esc(t(has ? "staffDriverHas" : "staffDriverNote", { n: st.name, w: num(st.daily) }))}</div>`;
+      }
+      return pv(rows) + note;
     },
-    onSubmit: save("prime", id),
-    saveNew: (v) => ({ project: v.project, date: v.date, driver: v.driver, days: v.days, wage: v.wage, bitPrice: v.bitPrice, kerPrice: v.kerPrice }),
-    onDelete: remover("prime", id),
+    onSubmit: async (v) => {
+      const st = staffByName(v.driver);
+      const doc = Object.assign({}, v, { staff: st ? st.id : "", wage: st ? "" : v.wage, driver: String(v.driver || "").trim() });
+      const old = id ? store.get("prime", id) : null;
+      await save("prime", id)(doc);
+      await primeAttendance(old, doc, id);
+    },
+    saveNew: (v) => ({ project: v.project, date: v.date, coat: v.coat, driver: v.driver, wage: v.wage }),
+    onDelete: id ? async () => { const old = store.get("prime", id); await store.del("prime", id); await primeAttendance(old, null, id); } : null,
+  });
+}
+
+// Tanker receipts: liquid bitumen (and where it was loaded), kerosene, gas, repairs — each with its own receipt number
+const TK_CAT = { bitumen: "materials", kerosene: "materials", gas: "fuel", repair: "maintenance" };
+const TK_UNIT = { bitumen: "tonne", kerosene: "barrel", gas: "l" };
+const TK_QK = { bitumen: "qtyT", kerosene: "qtyB", gas: "qtyL" };
+export function tankRecForm(e = {}) {
+  const id = e.id;
+  const prevs = C.tankRecs().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const sources = Array.from(new Set([t("ownPlant")].concat(prevs.map((p) => p.source)).filter(Boolean)));
+  const mechanics = Array.from(new Set(prevs.map((p) => p.mechanic).filter(Boolean)));
+  const value = Object.assign({ date: todayISO(), tk: "bitumen" }, e);
+  if (e.tk && TK_QK[e.tk]) value[TK_QK[e.tk]] = e.qty;
+  const qk = (v) => TK_QK[v.tk];
+  openForm({
+    title: id ? t("editTankRec") : t("newTankRec"),
+    value,
+    fields: [
+      { k: "tk", label: t("tkKind"), type: "select", blank: false, opts: C.TANK_KINDS.map((k) => [k, t("tk_" + k)]) },
+      { k: "date", label: t("date"), type: "date", req: true },
+      { k: "qtyT", label: t("tkQty_bitumen"), type: "qty", comma: true, hint: t("bitTHint").split(" · ")[1], show: (v) => v.tk === "bitumen" },
+      { k: "qtyB", label: t("tkQty_kerosene"), type: "qty", show: (v) => v.tk === "kerosene" },
+      { k: "qtyL", label: t("tkQty_gas"), type: "qty", show: (v) => v.tk === "gas" },
+      { k: "source", label: t("tkSource"), type: "list", opts: sources, hint: t("tkSourceHint"), show: (v) => v.tk === "bitumen" },
+      { k: "mechanic", label: t("tkMechanic"), type: "list", opts: mechanics, show: (v) => v.tk === "repair" },
+      { k: "work", label: t("tkWork"), show: (v) => v.tk === "repair" },
+      { k: "price", label: t("tkPrice"), type: "money", show: (v) => v.tk !== "repair" },
+      { k: "amount", label: t("amount"), type: "money", hint: t("tkAmountHint") },
+      { k: "project", label: t("project"), type: "select", opts: C.projectOpts(true, e.project), blank: t("overheadGeneral") },
+      { k: "ref", label: t("waslNo"), ltr: true },
+      { k: "photoId", label: t("receiptPhoto"), type: "photo" },
+      { k: "note", label: t("note"), span: 2 },
+    ],
+    onInput: (v, root, key) => {
+      const q = qk(v);
+      if (q && [q, "price", "tk"].includes(key) && v[q] !== "" && v[q] != null && v.price !== "") { setField(root, "amount", Math.round(v[q] * v.price), "money"); return true; }
+      return false;
+    },
+    preview: (v) => { const q = qk(v); return q && v[q] && v.price ? pv([[t("amount"), money(Math.round(v[q] * v.price)), "total"]]) : ""; },
+    onSubmit: (v) => {
+      const q = qk(v);
+      const doc = {
+        tk: v.tk, date: v.date, project: v.project || "", cat: TK_CAT[v.tk], cur: "IQD", pay: "cash",
+        qty: q ? v[q] : "", unit: TK_UNIT[v.tk] || "", price: v.tk === "repair" ? "" : v.price, amount: v.amount === "" ? 0 : v.amount,
+        source: v.tk === "bitumen" ? String(v.source || "").trim() : "", mechanic: v.tk === "repair" ? String(v.mechanic || "").trim() : "", work: v.tk === "repair" ? v.work : "",
+        desc: t("tk_" + v.tk), ref: v.ref, photoId: v.photoId, note: v.note,
+      };
+      return save("expenses", id)(doc);
+    },
+    saveNew: (v) => ({ tk: v.tk, date: v.date, project: v.project, source: v.source, price: v.price }),
+    onDelete: remover("expenses", id),
   });
 }
 
 // ---------- expenses ----------
 export function expenseForm(e = {}) {
   if (e.meal) return mealForm(e);
+  if (e.tk) return tankRecForm(e);
   const id = e.id;
   openForm({
     title: id ? t("editExpense") : t("newExpense"),

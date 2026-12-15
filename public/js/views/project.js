@@ -8,6 +8,7 @@ import { columns, hbars, legend } from "../charts.js";
 import { esc, money, compact, num, pct, fmtDate, sum, monthLabel, inRange, byDateDesc, byDate, tonnes, addDays } from "../util.js";
 import * as P from "../parts.js";
 import { report } from "../print.js";
+import { recCols } from "./prime.js";
 
 const TABS = ["overview", "boq", "costs", "loads", "daily", "prime", "money"];
 
@@ -107,9 +108,9 @@ function ledger(p, from, to, type) {
   if (!type || type === "haul") C.projectLoads(p.id).filter(f).forEach((l) => rows.push({ id: l.id, col: "loads", date: l.date, type: "haul", text: t("haulOf", { d: l.driver || "", m: L.matLabel(l.material) }), sub: (l.unit === "meter" ? num(l.qty, 2) : tonnes(l.qty)) + " " + L.loadUnit(l.unit) + (l.wasl ? " · #" + l.wasl : ""), v: C.loadCost(l), createdAt: l.createdAt }));
   if (!type || type === "haul") C.projectDaily(p.id).filter(f).filter((d) => C.dailyCost(d)).forEach((d) => rows.push({ id: d.id, col: "daily", date: d.date, type: "haul", text: (d.masul || t("dailyReport")) + (d.material ? " · " + L.matLabel(d.material) : ""), sub: (d.unit === "meter" ? num(d.qty, 2) : tonnes(d.qty)) + " " + L.loadUnit(d.unit) + (d.price ? " × " + num(d.price) : ""), v: C.dailyCost(d), createdAt: d.createdAt }));
   C.projectPrime(p.id).filter(f).forEach((x) => {
-    const sub = num(x.area) + " " + t("unit_m2");
-    if ((!type || type === "labor") && C.primeWage(x)) rows.push({ id: x.id, col: "prime", date: x.date, type: "labor", text: t("prime") + (x.driver ? " · " + x.driver : ""), sub: sub + " · " + C.daysTxt(x.days), v: C.primeWage(x), createdAt: x.createdAt });
-    if ((!type || type === "materials") && C.primeMat(x)) rows.push({ id: x.id, col: "prime", date: x.date, type: "materials", text: t("prime") + " · " + t("primeMatTotal"), sub: sub + " · " + num(x.bit) + " " + t("litreShort"), v: C.primeMat(x), createdAt: x.createdAt });
+    const coat = t("coat_" + C.coatOf(x)), sub = num(x.area) + " " + t("unit_m2");
+    if ((!type || type === "labor") && C.primeWage(x)) rows.push({ id: x.id, col: "prime", date: x.date, type: "labor", text: coat + (x.driver ? " · " + x.driver : ""), sub, v: C.primeWage(x), createdAt: x.createdAt });
+    if ((!type || type === "materials") && C.primeMat(x)) rows.push({ id: x.id, col: "prime", date: x.date, type: "materials", text: coat, sub, v: C.primeMat(x), createdAt: x.createdAt });
   });
   if (!type || type === "labor") C.projectWork(p.id).filter(f).forEach((w) => rows.push({ id: w.id, col: "work", date: w.date, type: "labor", text: w.name || C.nameOf("staff", w.staff), sub: num(C.share(w), 2) + " " + t("dayWord") + (w.ot ? " + " + num(w.ot, 1) + " " + t("otHoursShort") : ""), v: C.workCost(w), createdAt: w.createdAt }));
   if (!type || type === "equip") C.projectEquse(p.id).filter(f).forEach((u) => rows.push({ id: u.id, col: "equse", date: u.date, type: "equip", text: C.nameOf("equipment", u.equipment), sub: num(u.qty, 2) + " × " + money(u.rate, u.cur), v: C.equCost(u), createdAt: u.createdAt }));
@@ -159,15 +160,18 @@ function loadsTab(p, s) {
 
 function primeTab(p, s) {
   const rows = C.projectPrime(p.id).filter((x) => inRange(x.date, s.from, s.to)).sort(byDateDesc), tt = C.primeTotals(rows);
+  const recs = C.tankRecs().filter((e) => e.project === p.id && inRange(e.date, s.from, s.to)).sort(byDateDesc);
+  const sm = (label, value) => `<div class="sum"><span>${label}</span><b>${value}</b></div>`;
   return filters([
     { type: "date", k: "from", label: t("from"), v: s.from },
     { type: "date", k: "to", label: t("to"), v: s.to },
-  ]) + (rows.length ? `<div class="sumbar"><div class="sum"><span>${t("primeArea")}</span><b>${num(tt.area)} ${t("unit_m2")}</b></div><div class="sum"><span>${t("primeBit")}</span><b>${num(tt.bit)}</b></div>${tt.ker ? `<div class="sum"><span>${t("primeKer")}</span><b>${num(tt.ker)}</b></div>` : ""}<div class="sum"><span>${t("cost")}</span><b>${money(tt.cost)}</b></div></div>` : "")
+  ]) + (rows.length ? `<div class="sumbar">${sm(t("coat_prime"), num(tt.prime) + " " + t("unit_m2"))}${sm(t("coat_tack"), num(tt.tack) + " " + t("unit_m2"))}${sm(t("bitT"), tonnes(tt.bitT))}${tt.kerB ? sm(t("kerB"), num(tt.kerB, 1)) : ""}${sm(t("workDays"), num(tt.days))}</div>` : "")
     + table({
       rows, act: "editPrime", cols: P.primeCols({ project: false }), limit: s.limit || 100,
-      foot: [t("total"), C.daysTxt(tt.days), num(tt.area) + " " + t("unit_m2"), num(tt.bit) + " " + t("litreShort"), money(tt.cost)],
+      foot: [t("total"), "", `<span class="nowrap">${num(tt.area)} ${t("unit_m2")}</span>`, tt.bitT ? tonnes(tt.bitT) + " " + t("u_tonneShort") : "", C.daysTxt(tt.days)],
       empty: empty({ ic: "spray", title: t("noPrimeYet"), text: t("primeEmptyText"), action: store.canEdit() ? btn(t("addPrime"), { kind: "primary", icon: "plus", act: "addPrime" }) : "" }),
-    });
+    })
+    + (recs.length ? `<div class="mt">${card(t("receiptsTab"), table({ rows: recs, act: "editTankRec", cols: recCols({ project: false }), foot: [t("total"), "", "", "", money(sum(recs, C.expCost))] }), { flush: true })}</div>` : "");
 }
 function dailyTab(p, s) {
   const rows = store.list("daily").filter((d) => d.project === p.id && inRange(d.date, s.from, s.to)).sort(byDateDesc);
@@ -375,6 +379,7 @@ export default {
     addLoad: (d, ctx) => P.loadForm({ project: ctx.p[0] }),
     addPrime: (d, ctx) => P.primeForm({ project: ctx.p[0] }),
     editPrime: (d) => P.primeForm(store.get("prime", d.id)),
+    editTankRec: (d) => P.tankRecForm(store.get("expenses", d.id)),
     editLoad: (d) => P.loadForm(store.get("loads", d.id)),
     addDaily: (d, ctx) => P.dailyForm({ project: ctx.p[0] }),
     editDaily: (d) => P.dailyForm(store.get("daily", d.id)),

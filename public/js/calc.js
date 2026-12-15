@@ -52,15 +52,34 @@ export const equCost = (u) => Math.round(toIQD((Number(u.qty) || 0) * (Number(u.
 export const expCost = (e) => Math.round(toIQD(e.amount, e.cur));
 // a daily report's haulage cost (loads brought by a person in charge): the amount, or quantity × price
 export const dailyCost = (d) => Math.round(d.amount !== "" && d.amount != null ? Number(d.amount) || 0 : (Number(d.qty) || 0) * (Number(d.price) || 0));
-// prime coat: the driver's days × daily wage, and the liquid bitumen + kerosene (litres × price, when a price is given)
-export const primeWage = (x) => Math.round((Number(x.days) || 0) * (Number(x.wage) || 0));
+// Spraying (prime / tack coat). A driver on our staff is paid through attendance, so only a hired
+// driver's wage counts here; the litre prices of the first version still count for old entries.
+export const primeWage = (x) => (x.staff ? 0 : Math.round((x.days == null || x.days === "" ? 1 : Number(x.days) || 0) * (Number(x.wage) || 0)));
 export const primeMat = (x) => Math.round((Number(x.bit) || 0) * (Number(x.bitPrice) || 0) + (Number(x.ker) || 0) * (Number(x.kerPrice) || 0));
 export const primeCost = (x) => primeWage(x) + primeMat(x);
+export const coatOf = (x) => (x.coat === "tack" ? "tack" : "prime");
 export const daysTxt = (n) => t(Number(n) === 1 ? "nDayWork1" : "nDaysWork", { n: num(n, 1) });
 export function primeTotals(list) {
-  const o = { n: list.length, area: 0, bit: 0, ker: 0, days: 0, wage: 0, mat: 0, cost: 0 };
-  list.forEach((x) => { o.area += Number(x.area) || 0; o.bit += Number(x.bit) || 0; o.ker += Number(x.ker) || 0; o.days += Number(x.days) || 0; o.wage += primeWage(x); o.mat += primeMat(x); });
-  o.cost = o.wage + o.mat;
+  const o = { n: list.length, area: 0, prime: 0, tack: 0, bitT: 0, kerB: 0, days: 0, wage: 0, mat: 0, cost: 0 };
+  const dd = new Set();
+  list.forEach((x) => {
+    const a = Number(x.area) || 0;
+    o.area += a; o[coatOf(x)] += a; o.bitT += Number(x.bitT) || 0; o.kerB += Number(x.kerB) || 0;
+    dd.add((x.driver || "") + "|" + x.date); o.wage += primeWage(x); o.mat += primeMat(x);
+  });
+  o.days = dd.size; o.cost = o.wage + o.mat;
+  return o;
+}
+// Tanker receipts (liquid bitumen, kerosene, gas, repair) are kept as expenses with a "tk" kind
+export const TANK_KINDS = ["bitumen", "kerosene", "gas", "repair"];
+export const tankRecs = () => store.list("expenses").filter((e) => e.tk);
+export function tankTotals(list) {
+  const o = { bitumen: 0, kerosene: 0, gas: 0, repair: 0, amount: 0, n: list.length, by: {} };
+  list.forEach((e) => {
+    const v = expCost(e);
+    if (e.tk !== "repair") o[e.tk] += Number(e.qty) || 0; else o.repair += v;
+    o.amount += v; o.by[e.tk] = (o.by[e.tk] || 0) + v;
+  });
   return o;
 }
 export const isActive = (p) => p.active !== false;

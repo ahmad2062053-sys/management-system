@@ -1,5 +1,6 @@
 // Fixed option lists (values are stored in English; labels are translated).
 import { t } from "./i18n.js";
+import { num, tonnes } from "./util.js";
 
 // Materials carried by trucks. The first four are the original app's values.
 export const MATERIALS = [
@@ -44,7 +45,11 @@ export const supKindOpts = () => SUP_KINDS.map((x) => [x, t("sk_" + x)]);
 export const MEALS = ["breakfast", "lunch", "dinner"];
 export const mealOpts = () => MEALS.map((x) => [x, t("meal_" + x)]);
 // what an expense is called on screen: meals are named in the reader's language
-export const expDesc = (e) => (e.meal ? t("meal_" + e.meal) : e.desc || "");
+const TK_UNIT = { tonne: "u_tonneShort", barrel: "u_barrel", l: "litreShort" };
+export const tankQty = (e) => (e.qty ? (e.unit === "tonne" ? tonnes(e.qty) : num(e.qty, 2)) + " " + t(TK_UNIT[e.unit] || "litreShort") : "");
+export const expDesc = (e) => (e.meal ? t("meal_" + e.meal)
+  : e.tk ? [t("tk_" + e.tk) + (e.work ? ": " + e.work : ""), tankQty(e), e.source || e.mechanic || ""].filter(Boolean).join(" · ")
+  : e.desc || "");
 
 // Cost groups for "costs by project" (fixed order = fixed colours)
 export const COST_GROUPS = [["haul", "--series-1"], ["labor", "--series-2"], ["equip", "--series-3"], ["materials", "--series-4"], ["fuel", "--series-5"], ["food", "--series-6"], ["other", "--series-7"]];

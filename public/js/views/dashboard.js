@@ -71,7 +71,7 @@ function dayPanel(s) {
     const meals = g.exps.filter((x) => x.meal), other = g.exps.filter((x) => !x.meal);
     const chips = [
       g.loads.length ? chip("truck", loadsTxt(g.loads.length) + (gt ? " · " + tonnes(gt) + " " + t("u_tonneShort") : ""), Array.from(new Set(g.loads.map((l) => L.matLabel(l.material)))).join(sep)) : "",
-      g.prime.length ? chip("spray", t("prime") + " · " + num(sum(g.prime, (x) => Number(x.area) || 0)) + " " + t("unit_m2"), g.prime.map((x) => [x.driver, x.bit ? num(x.bit) + " " + t("litreShort") : ""].filter(Boolean).join(" · ")).filter(Boolean).join("\n")) : "",
+      ...["prime", "tack"].map((c) => { const xs = g.prime.filter((x) => C.coatOf(x) === c); return xs.length ? chip("spray", t("coat_" + c) + " · " + num(sum(xs, (x) => Number(x.area) || 0)) + " " + t("unit_m2"), xs.map((x) => [x.driver, x.bitT ? tonnes(x.bitT) + " " + t("u_tonneShort") : ""].filter(Boolean).join(" · ")).filter(Boolean).join("\n")) : ""; }),
       sn ? chip("users", t("nStaff", { n: sn }) + (oh ? " · " + num(oh, 1) + " " + t("otHoursShort") : ""), g.work.map((w) => w.name).filter(Boolean).join(sep)) : "",
       machines.length ? chip("equipment", machines.map(esc).join(sep)) : "",
       meals.length ? chip("meal", Array.from(new Set(meals.map((m) => t("meal_" + m.meal)))).join(" + ") + " · " + compact(sum(meals, C.expCost))) : "",
@@ -123,7 +123,7 @@ function recent() {
   add("payments", "wallet", (p) => t("actDriverPay", { d: p.driver }), (p) => fmtDate(p.date), (p) => money(p.amount), (p) => "#/driver/" + encodeURIComponent(p.driver));
   add("receipts", "inbox", (r) => t("actReceipt", { p: C.projectName(r.project) }), (r) => fmtDate(r.date), (r) => money(r.amount, r.cur), () => "#/invoices/receipts");
   add("daily", "daily", (d) => t("actDaily", { m: d.masul || "", p: C.projectName(d.project) }), (d) => fmtDate(d.date), (d) => (C.dailyCost(d) ? money(C.dailyCost(d)) : num(d.count) + " " + t("loadsWord")), () => "#/daily");
-  add("prime", "spray", (x) => t("prime") + " · " + C.projectName(x.project), (x) => fmtDate(x.date) + (x.driver ? " · " + x.driver : ""), (x) => num(x.area) + " " + t("unit_m2"), (x) => "#/project/" + x.project + "/prime");
+  add("prime", "spray", (x) => t("coat_" + C.coatOf(x)) + " · " + C.projectName(x.project), (x) => fmtDate(x.date) + (x.driver ? " · " + x.driver : ""), (x) => num(x.area) + " " + t("unit_m2"), (x) => "#/project/" + x.project + "/prime");
   add("invoices", "invoice", (i) => t("actCert", { no: i.no || "", p: C.projectName(i.project) }), (i) => fmtDate(i.date), (i) => money(i.amount, (store.get("projects", i.project) || {}).cur), () => "#/invoices");
   return rows.sort((a, b) => b.at - a.at).slice(0, 8);
 }

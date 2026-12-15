@@ -511,6 +511,18 @@ a.li:hover .li-t { color: var(--link); }
 .dg-side { grid-area: side; min-width: 0; }
 .dg-side > .mt:first-child { margin-top: 0; }
 @media (max-width: 1180px) { .daily-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "acc" "main" "side"; } }
+/* prime / tack coat */
+.seg-n { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--line); color: var(--ink-2); margin-inline-start: 6px; }
+.seg .on .seg-n { background: var(--brand-soft); color: var(--brand-ink); }
+.acc-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.acc-row .badge { margin-inline-start: 6px; vertical-align: 1px; }
+.stock-r { padding: 10px 0; border-top: 1px solid var(--line); }
+.stock-r:first-child { border-top: 0; padding-top: 2px; }
+.stock-r > b { display: block; font-size: 13.5px; margin-bottom: 6px; }
+.stock-v { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stock-v span { background: var(--surface-2, var(--bg)); border-radius: 10px; padding: 7px 10px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 13.5px; }
+.stock-v small { display: block; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.stock-v .v-bad { color: var(--bad); }
 .dempty { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--ink-3); flex-wrap: wrap; }
 .dempty > .ic { width: 26px; height: 26px; flex: none; }
 .dempty > div { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
