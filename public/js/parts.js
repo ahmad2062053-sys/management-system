@@ -19,7 +19,7 @@ export function projectForm(p = {}) {
   const id = p.id, s = store.settings();
   openForm({
     title: id ? t("editProject") : t("newProject"), wide: true,
-    value: Object.assign({ cur: "IQD", unit: "m2", active: true, retention: s.retention, progSrc: "" }, p),
+    value: Object.assign({ cur: "IQD", unit: "m2", active: true, retention: s.retention, progSrc: "", inSub: true, inStab: true, inBinder: true }, p),
     fields: [
       { type: "section", label: t("secBasic") },
       { k: "name", label: t("projectName"), req: true },
@@ -27,6 +27,10 @@ export function projectForm(p = {}) {
       { k: "contractNo", label: t("contractNo") },
       { k: "gov", label: t("governorate"), type: "select", opts: GOVS.map((g) => [g, t("gov_" + g)]).concat(p.gov && !GOVS.includes(p.gov) ? [[p.gov, p.gov]] : []) },
       { k: "loc", label: t("location"), span: 2, ph: t("locationPh") },
+      { type: "section", label: t("secScope"), hint: t("scopeHint") },
+      { k: "inSub", label: t("layer_subbase"), type: "check" },
+      { k: "inStab", label: t("layer_stab"), type: "check" },
+      { k: "inBinder", label: t("layer_binder"), type: "check" },
       { type: "section", label: t("secContract") },
       { k: "unit", label: t("priceUnit"), type: "select", opts: L.projectUnitOpts(), blank: false },
       { k: "price", label: t("unitPrice"), type: "money", req: true },
@@ -54,6 +58,7 @@ export function projectForm(p = {}) {
       return q && v.price ? pv([[t("contractValue"), money(q * v.price, v.cur), "total"]]) : "";
     },
     onSubmit: async (v) => {
+      if (!v.inSub && !v.inStab && !v.inBinder) throw new Error(t("scopeNone"));
       const nid = await save("projects", id)(v);
       if (!id) location.hash = "#/project/" + nid;
     },
@@ -317,7 +322,7 @@ export const pavingCols = ({ project = true } = {}) => [
   { label: t("pvTonnes"), cls: "num", get: (x) => `<div class="cell-2"><span class="nowrap">${x.tonnes ? tonnes(x.tonnes) + " " + t("u_tonneShort") : ""}</span><span class="t-sub nowrap">${x.loads ? num(x.loads) + " " + t(Number(x.loads) === 1 ? "loadWord1" : "loadsWord") : ""}</span></div>` },
 ];
 // The road's stages in the order they are done, each with its dates, quantity and share of the road area
-const STAGE_TAB = { subbase: "daily", prime: "prime", stab: "paving", tack: "prime", binder: "paving" };
+const STAGE_TAB = { subbase: "paving", prime: "prime", stab: "paving", tack: "prime", binder: "paving" };
 const STAGE_TONE = { done: "good", on: "info", not: "" };
 const STAGE_TXT = { done: "stgDone", on: "stgOn", not: "stgNot" };
 // A 3D cut through the road: the layers stacked as they are built (sub-base at the bottom, binder on top).
@@ -376,7 +381,9 @@ export function stagesCard(p, { title = t("roadStages") } = {}) {
     const dates = x.first ? `<span dir="ltr" class="nowrap">${fmtDate(x.first)}${x.last && x.last !== x.first ? " – " + fmtDate(x.last) : ""}</span>` : "";
     let v = "", sub = [];
     if (x.key === "subbase") {
-      if (x.del && (x.del.t || x.del.m)) v = [x.del.t ? tn(x.del.t) : "", x.del.m ? num(x.del.m, 2) + " " + t("u_meterShort") : ""].filter(Boolean).join(" + ");
+      const got = x.del && (x.del.t || x.del.m) ? [x.del.t ? tn(x.del.t) : "", x.del.m ? num(x.del.m, 2) + " " + t("u_meterShort") : ""].filter(Boolean).join(" + ") : "";
+      if (x.area) { v = num(x.area) + " " + t("unit_m2"); if (got) sub.push(t("pvDelivered") + " " + got); }
+      else v = got;
       if (x.del && x.del.n) sub.push(num(x.del.n) + " " + t(x.del.n === 1 ? "loadWord1" : "loadsWord"));
     } else {
       if (x.area) v = num(x.area) + " " + t("unit_m2");
@@ -398,30 +405,48 @@ export function pavingForm(x = {}) {
   const prev = store.list("paving").slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const proj = (pid) => store.get("projects", pid) || {};
   // width and thickness come from the last entry of the same project and layer, else from the project
-  const like = (v) => prev.find((p) => p.id !== id && p.project === v.project && C.layerOf(p) === (v.layer === "binder" ? "binder" : "stab")) || {};
+  // (the project's thickness is the asphalt's, so the sub-base only repeats its own last entry)
+  const like = (v) => prev.find((p) => p.id !== id && p.project === v.project && C.layerOf(p) === C.layerOf(v)) || {};
   const widthOf = (v) => like(v).width || proj(v.project).width || "";
-  const thickOf = (v) => like(v).thick || proj(v.project).thick || "";
+  const thickOf = (v) => like(v).thick || (C.isAsphalt(C.layerOf(v)) ? proj(v.project).thick : "") || "";
+  // only the layers in the project's contract (plus the one being edited)
+  const layersFor = (pid, keep) => { const ok = pid ? C.projectLayers(proj(pid)) : C.LAYERS.slice(); if (keep && !ok.includes(keep)) ok.push(keep); return ok.length ? ok : C.LAYERS.slice(); };
   const value = Object.assign(id ? {} : { date: todayISO(), layer: (prev[0] || {}).layer || "stab" }, x);
-  if (!id) { if (value.width == null || value.width === "") value.width = widthOf(value); if (value.thick == null || value.thick === "") value.thick = thickOf(value); }
+  if (!id) {
+    const ok = layersFor(value.project);
+    if (!ok.includes(C.layerOf(value))) value.layer = ok.includes("stab") ? "stab" : ok[0];
+    if (value.width == null || value.width === "") value.width = widthOf(value);
+    if (value.thick == null || value.thick === "") value.thick = thickOf(value);
+  }
   const r2 = (n) => Math.round(n * 100) / 100;
+  const asph = (v) => C.isAsphalt(C.layerOf(v));
   openForm({
     title: id ? t("editPaving") : t("newPaving"),
     value,
     fields: [
       { k: "project", label: t("project"), type: "select", req: true, opts: C.projectOpts(true, x.project) },
       { k: "date", label: t("date"), type: "date", req: true },
-      { k: "layer", label: t("layer"), type: "select", blank: false, opts: C.LAYERS.map((l) => [l, t("layer_" + l)]) },
+      { k: "layer", label: t("layer"), type: "select", blank: false, opts: layersFor(value.project, id ? C.layerOf(value) : "").map((l) => [l, t("layer_" + l)]) },
       { k: "station", label: t("pvStation"), ltr: true, hint: t("pvStationHint") },
       { k: "len", label: t("pvLength"), type: "qty" },
       { k: "width", label: t("pvWidth"), type: "qty" },
       { k: "area", label: t("primeArea"), type: "qty", req: true, hint: t("pvAreaHint") },
       { k: "thick", label: t("pvThick"), type: "qty" },
-      { k: "tonnes", label: t("pvTonnes"), type: "qty", comma: true, hint: t("pvTonnesHint") },
-      { k: "loads", label: t("loadCount"), type: "int" },
+      { k: "tonnes", label: t("pvTonnes"), type: "qty", comma: true, hint: t("pvTonnesHint"), show: asph },
+      { k: "loads", label: t("loadCount"), type: "int", show: asph },
       { k: "note", label: t("note"), type: "textarea", span: 2 },
     ],
     onInput: (v, root, key) => {
       let ch = false, w = v.width;
+      if (key === "project" && v.project) {
+        const ok = layersFor(v.project, id ? C.layerOf(x) : ""), sel = root.querySelector('[data-k="layer"]');
+        if (sel) {
+          const cur = ok.includes(v.layer) ? v.layer : ok.includes("stab") ? "stab" : ok[0];
+          sel.innerHTML = ok.map((l) => `<option value="${l}"${l === cur ? " selected" : ""}>${esc(t("layer_" + l))}</option>`).join("");
+          sel.value = cur;
+          if (cur !== v.layer) { v.layer = cur; ch = true; }
+        }
+      }
       if (!id && (key === "project" || key === "layer")) {
         const nw = widthOf(v), nt = thickOf(v);
         if (nw !== "" && String(nw) !== String(v.width)) { setField(root, "width", nw, "qty"); w = nw; ch = true; }
@@ -434,9 +459,10 @@ export function pavingForm(x = {}) {
       return ch;
     },
     preview: (v) => {
-      const k = v.layer === "binder" ? "binder" : "stab", area = Number(v.area) || 0, tn = Number(v.tonnes) || 0, th = Number(v.thick) || 0;
+      const k = C.layerOf(v), area = Number(v.area) || 0, tn = C.isAsphalt(k) ? Number(v.tonnes) || 0 : 0, th = Number(v.thick) || 0;
       const rows = [[t("layer_" + k), t("layerOn_" + k)]];
       if (area) rows.push([t("primeArea"), num(area) + " " + t("unit_m2")]);
+      if (area && th && !C.isAsphalt(k)) rows.push([t("pvVolume"), num((area * th) / 100, 1) + " " + t("unit_m3")]);
       if (area && tn) rows.push([t("kgPerM2"), num((tn * 1000) / area)]);
       if (area && tn && th) rows.push([t("pvDensity"), num(tn / ((area * th) / 100), 2)]);
       const road = Number(proj(v.project).area) || 0;
@@ -446,7 +472,7 @@ export function pavingForm(x = {}) {
       }
       return pv(rows);
     },
-    onSubmit: (v) => save("paving", id)(Object.assign({}, v, { layer: v.layer === "binder" ? "binder" : "stab", station: String(v.station || "").trim() })),
+    onSubmit: (v) => save("paving", id)(Object.assign({}, v, { layer: C.layerOf(v), station: String(v.station || "").trim() }, C.isAsphalt(C.layerOf(v)) ? {} : { tonnes: "", loads: "" })),
     saveNew: (v) => ({ project: v.project, date: v.date, layer: v.layer, width: v.width, thick: v.thick }),
     onDelete: remover("paving", id),
   });

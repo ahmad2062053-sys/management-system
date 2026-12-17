@@ -92,14 +92,18 @@ function run(key, s) {
       const st = { done: "stgDone", on: "stgOn", not: "stgNot" };
       const cell = (g) => {
         if (g.state === "not") return "—";
-        const q = g.key === "subbase" ? (g.del && g.del.t ? tonnes(g.del.t) + " " + t("u_tonneShort") : "") : g.area ? num(g.area) + " " + t("unit_m2") : "";
+        if (!g.key) return `<small class="muted">${t("notInContract")}</small>`;
+        const q = g.area ? num(g.area) + " " + t("unit_m2") : g.key === "subbase" && g.del && g.del.t ? tonnes(g.del.t) + " " + t("u_tonneShort") : "";
         return [q, g.pct != null && g.area ? pct(g.pct) : "", `<small>${t(st[g.state])}${g.last ? ` · <span dir="ltr">${fmtDate(g.last)}</span>` : ""}</small>`].filter(Boolean).join("<br>");
       };
-      const heads = rows.length ? rows[0].S.map((g) => ({ label: g.label, cls: "num" })) : [];
+      // one column per stage any listed project has; a project whose contract leaves a stage out says so
+      const KEYS = ["subbase", "prime", "stab", "tack", "binder"].filter((k) => rows.some(({ S }) => S.some((g) => g.key === k)));
+      const heads = KEYS.map((k) => { const g = rows.map(({ S }) => S.find((x) => x.key === k)).find(Boolean); return { label: String(g.label).replace(/\s*\(.*\)\s*$/, ""), cls: "num" }; });
+      rows.forEach((r) => (r.S = KEYS.map((k) => r.S.find((g) => g.key === k) || {})));
       return R({
         title: t("roadStages"), subtitle: `<span dir="ltr">${fmtDate(todayISO())}</span>` + (s.project ? " · " + esc(C.projectName(s.project)) : ""),
         blocks: [{ cols: [{ label: t("project") }, { label: t("roadArea"), cls: "num" }].concat(heads), rows: rows.map(({ p, S }) => [esc(p.name), p.area ? num(p.area) : ""].concat(S.map(cell))) }],
-        csv: { name: "road_stages", rows: [[t("project"), t("roadArea")].concat(heads.map((h) => h.label))].concat(rows.map(({ p, S }) => [p.name, p.area || ""].concat(S.map((g) => (g.key === "subbase" ? (g.del ? g.del.t : "") : g.area) || "")))) },
+        csv: { name: "road_stages", rows: [[t("project"), t("roadArea")].concat(heads.map((h) => h.label))].concat(rows.map(({ p, S }) => [p.name, p.area || ""].concat(S.map((g) => (g.area || (g.key === "subbase" && g.del ? g.del.t : "")) || "")))) },
         filename: "road_stages",
       });
     }

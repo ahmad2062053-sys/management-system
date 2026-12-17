@@ -1,5 +1,6 @@
-// Asphalt layers laid by the paver: stabilizer (on the prime coat) and binder (on the tack coat, second layer).
-// Square metres, thickness and tonnes per project and date, and where each road stands.
+// Road layers: sub-base (crushed stone), then the asphalt laid by the paver: stabilizer (on the prime coat)
+// and binder (on the tack coat, second layer). Square metres, thickness and asphalt tonnes per project and
+// date, and where each road stands.
 import { t } from "../i18n.js";
 import * as store from "../store.js";
 import * as C from "../calc.js";
@@ -14,7 +15,9 @@ const m2 = (v) => num(v) + " " + t("unit_m2");
 const m2h = (v) => `<span class="nowrap">${m2(v)}</span>`;
 const tn = (v) => tonnes(v) + " " + t("u_tonneShort");
 const tnh = (v) => `<span class="nowrap">${tn(v)}</span>`;
-const kg = (o) => (o.area && o.t ? num((o.t * 1000) / o.area) : "");
+const kg = (o) => (o.asph && o.t ? num((o.t * 1000) / o.asph) : "");
+// the layers worth a column: those with records, else those in the contracts of the projects shown
+const shownLayers = (s, tt) => C.LAYERS.filter((k) => (s.layer ? k === s.layer : tt[k] || (s.project && C.projectLayers(store.get("projects", s.project) || {}).includes(k))));
 const sumi = (label, value) => `<div class="sum"><span>${label}</span><b>${value}</b></div>`;
 const span = (xs) => ({ first: xs.reduce((a, x) => (!a || x.date < a ? x.date : a), ""), last: xs.reduce((a, x) => (x.date > a ? x.date : a), "") });
 const dates = (x) => `<span dir="ltr" class="nowrap">${fmtDate(x.first)}${x.last && x.last !== x.first ? " – " + fmtDate(x.last) : ""}</span>`;
@@ -27,8 +30,8 @@ function byProject(list) {
 }
 
 function body(s, list, ed) {
-  const tt = C.pavingTotals(list), P_ = byProject(list);
-  const sumbar = list.length ? `<div class="sumbar">${sumi(t("layer_stab"), m2h(tt.stab))}${sumi(t("layer_binder"), m2h(tt.binder))}${sumi(t("pvTonnes"), tonnes(tt.t))}${sumi(t("workDays"), num(tt.days))}${kg(tt) ? sumi(t("kgPerM2"), kg(tt)) : ""}</div>` : "";
+  const tt = C.pavingTotals(list), P_ = byProject(list), L_ = shownLayers(s, tt);
+  const sumbar = list.length ? `<div class="sumbar">${L_.map((k) => sumi(t("layer_" + k), m2h(tt[k]))).join("")}${tt.t ? sumi(t("pvTonnes"), tonnes(tt.t)) : ""}${sumi(t("workDays"), num(tt.days))}${kg(tt) ? sumi(t("kgPerM2"), kg(tt)) : ""}</div>` : "";
   const cell = (area, tons, pid) => {
     if (!area && !tons) return "";
     const r = roadPct(pid, area);
@@ -39,8 +42,7 @@ function body(s, list, ed) {
     rows: P_, act: "pickProject",
     cols: [
       { label: t("project"), get: (x) => `<div class="cell-2"><span class="t-main">${esc(x.pid ? C.projectName(x.pid) : "—")}</span><span class="t-sub">${dates(x)}</span></div>` },
-      { label: t("layer_stab"), cls: "num", get: (x) => cell(x.stab, x.stabT, x.pid) },
-      { label: t("layer_binder"), cls: "num", get: (x) => cell(x.binder, x.binderT, x.pid) },
+      ...L_.map((k) => ({ label: t("layer_" + k).replace(/\s*\(.*\)\s*$/, ""), cls: "num", get: (x) => cell(x[k], x[k + "T"], x.pid) })),
     ],
   }) : `<span class="muted">${t("noRecords")}</span>`, { flush: P_.length > 0 });
   const p = s.project ? store.get("projects", s.project) : null;
@@ -49,7 +51,7 @@ function body(s, list, ed) {
       <div class="dg-acc">${projCard}</div>
       <div class="dg-main">${table({
         rows: list, act: "edit", limit: s.limit || 100, cols: P.pavingCols(),
-        foot: [t("total"), "", m2h(tt.area), "", tt.t ? tnh(tt.t) : ""],
+        foot: L_.length === 1 || new Set(list.map(C.layerOf)).size === 1 ? [t("total"), "", m2h(tt.area), "", tt.t ? tnh(tt.t) : ""] : null,
         empty: empty({ ic: "roller", title: t("noPavingYet"), text: t("pavingEmptyText"), action: ed ? btn(t("addPaving"), { kind: "primary", icon: "plus", act: "add" }) : "" }),
       })}</div>
       ${side ? `<div class="dg-side">${side}</div>` : ""}
@@ -83,31 +85,33 @@ export default {
 
 // m² and tonnes of each layer per project with the first and last date, then every day's entry
 export function printPaving(s) {
-  const list = entries(s).slice().reverse(), tt = C.pavingTotals(list), P_ = byProject(list);
+  const list = entries(s).slice().reverse(), tt = C.pavingTotals(list), P_ = byProject(list), L_ = shownLayers(s, tt);
+  const lab = (k) => t("layer_" + k).replace(/\s*\(.*\)\s*$/, "");
   const per = s.from || s.to ? fmtDate(s.from) + " – " + fmtDate(s.to) : "";
   const title = t("pavingReport") + (s.layer ? " · " + t("layer_" + s.layer) : "");
   const p = s.project ? store.get("projects", s.project) : null;
   const pc = (pid, a) => { const r = roadPct(pid, a); return a && r != null ? pct(r) : ""; };
   const text = [title + (p ? " · " + p.name : ""), per]
-    .concat(P_.map((x) => (x.pid ? C.projectName(x.pid) : "—") + ": " + [x.stab ? t("layer_stab") + " " + m2(x.stab) + (x.stabT ? " (" + tn(x.stabT) + ")" : "") : "", x.binder ? t("layer_binder") + " " + m2(x.binder) + (x.binderT ? " (" + tn(x.binderT) + ")" : "") : ""].filter(Boolean).join(" · ")))
+    .concat(P_.map((x) => (x.pid ? C.projectName(x.pid) : "—") + ": " + C.LAYERS.map((k) => (x[k] ? lab(k) + " " + m2(x[k]) + (x[k + "T"] ? " (" + tn(x[k + "T"]) + ")" : "") : "")).filter(Boolean).join(" · ")))
     .filter(Boolean).join("\n");
   const stages = p ? C.roadStages(p) : [];
   report({
     title,
     subtitle: [p ? esc(p.name) : t("allProjects"), per ? `<span dir="ltr">${per}</span>` : ""].filter(Boolean).join(" · "),
-    meta: [[t("layer_stab"), m2(tt.stab)], [t("layer_binder"), m2(tt.binder)], [t("pvTonnes"), tonnes(tt.t)], [t("workDays"), num(tt.days)], [t("kgPerM2"), kg(tt)]],
+    meta: L_.map((k) => [lab(k), m2(tt[k])]).concat([[t("pvTonnes"), tt.t ? tonnes(tt.t) : ""], [t("workDays"), num(tt.days)], [t("kgPerM2"), kg(tt)]]),
     blocks: [
       p ? { title: t("roadStages"), cols: [{ label: "#" }, { label: t("layer") }, { label: t("from") }, { label: t("to") }, { label: t("quantity"), cls: "num" }, { label: "%", cls: "num" }, { label: t("status") }],
-        rows: stages.map((x, i) => [num(i + 1), x.label, fmtDate(x.first), fmtDate(x.last), x.key === "subbase" ? (x.del && x.del.t ? tn(x.del.t) : "") : x.area ? m2(x.area) + (x.t ? " · " + tn(x.t) : "") : "", x.pct != null && x.area ? pct(x.pct) : "", t({ done: "stgDone", on: "stgOn", not: "stgNot" }[x.state])]) } : null,
-      { title: t("primeByProject"), cols: [{ label: t("project") }, { label: t("from") }, { label: t("to") }, { label: t("layer_stab") + " (" + t("unit_m2") + ")", cls: "num" }, { label: t("u_tonneShort"), cls: "num" }, { label: "%", cls: "num" }, { label: t("layer_binder") + " (" + t("unit_m2") + ")", cls: "num" }, { label: t("u_tonneShort"), cls: "num" }, { label: "%", cls: "num" }, { label: t("workDays"), cls: "num" }],
-        rows: P_.map((x) => [esc(x.pid ? C.projectName(x.pid) : "—"), fmtDate(x.first), fmtDate(x.last), x.stab ? num(x.stab) : "", x.stabT ? tonnes(x.stabT) : "", pc(x.pid, x.stab), x.binder ? num(x.binder) : "", x.binderT ? tonnes(x.binderT) : "", pc(x.pid, x.binder), num(x.days)]),
-        foot: [t("total"), "", "", num(tt.stab), tonnes(tt.stabT), "", num(tt.binder), tonnes(tt.binderT), "", num(tt.days)] },
+        rows: stages.map((x, i) => [num(i + 1), x.label, fmtDate(x.first), fmtDate(x.last), x.area ? m2(x.area) + (x.t ? " · " + tn(x.t) : "") : x.key === "subbase" && x.del && x.del.t ? tn(x.del.t) : "", x.pct != null && x.area ? pct(x.pct) : "", t({ done: "stgDone", on: "stgOn", not: "stgNot" }[x.state])]) } : null,
+      { title: t("primeByProject"),
+        cols: [{ label: t("project") }, { label: t("from") }, { label: t("to") }].concat(...L_.map((k) => [{ label: lab(k) + " (" + t("unit_m2") + ")", cls: "num" }].concat(C.isAsphalt(k) ? [{ label: t("u_tonneShort"), cls: "num" }] : [], [{ label: "%", cls: "num" }])), [{ label: t("workDays"), cls: "num" }]),
+        rows: P_.map((x) => [esc(x.pid ? C.projectName(x.pid) : "—"), fmtDate(x.first), fmtDate(x.last)].concat(...L_.map((k) => [x[k] ? num(x[k]) : ""].concat(C.isAsphalt(k) ? [x[k + "T"] ? tonnes(x[k + "T"]) : ""] : [], [pc(x.pid, x[k])])), [num(x.days)])),
+        foot: [t("total"), "", ""].concat(...L_.map((k) => [num(tt[k])].concat(C.isAsphalt(k) ? [tonnes(tt[k + "T"])] : [], [""])), [num(tt.days)]) },
       { title: t("details"), cols: [{ label: t("date") }, { label: t("project") }, { label: t("layer") }, { label: t("pvStation") }, { label: t("primeArea"), cls: "num" }, { label: t("pvThick"), cls: "num" }, { label: t("pvTonnes"), cls: "num" }, { label: t("loadCount"), cls: "num" }, { label: t("note") }],
-        rows: list.map((x) => [fmtDate(x.date), esc(C.projectName(x.project)), t("layer_" + C.layerOf(x)), `<span dir="ltr">${esc(x.station || "")}</span>`, num(x.area), x.thick ? num(x.thick, 1) : "", x.tonnes ? tonnes(x.tonnes) : "", x.loads ? num(x.loads) : "", esc(x.note || "")]),
-        foot: [t("total"), "", "", "", num(tt.area), "", tonnes(tt.t), tt.loads ? num(tt.loads) : "", ""] },
+        rows: list.map((x) => [fmtDate(x.date), esc(C.projectName(x.project)), lab(C.layerOf(x)), `<span dir="ltr">${esc(x.station || "")}</span>`, num(x.area), x.thick ? num(x.thick, 1) : "", x.tonnes ? tonnes(x.tonnes) : "", x.loads ? num(x.loads) : "", esc(x.note || "")]),
+        foot: [t("total"), "", "", "", new Set(list.map(C.layerOf)).size === 1 ? num(tt.area) : "", "", tt.t ? tonnes(tt.t) : "", tt.loads ? num(tt.loads) : "", ""] },
     ].filter(Boolean),
     text,
-    csv: { name: "stabilizer_binder", rows: [[t("date"), t("project"), t("layer"), t("pvStation"), t("pvLength"), t("pvWidth"), t("primeArea"), t("pvThick"), t("pvTonnes"), t("loadCount"), t("note")]].concat(list.map((x) => [fmtDate(x.date), C.projectName(x.project), t("layer_" + C.layerOf(x)), x.station, x.len, x.width, x.area, x.thick, x.tonnes, x.loads, x.note])) },
-    filename: "stabilizer_binder",
+    csv: { name: "road_layers", rows: [[t("date"), t("project"), t("layer"), t("pvStation"), t("pvLength"), t("pvWidth"), t("primeArea"), t("pvThick"), t("pvTonnes"), t("loadCount"), t("note")]].concat(list.map((x) => [fmtDate(x.date), C.projectName(x.project), t("layer_" + C.layerOf(x)), x.station, x.len, x.width, x.area, x.thick, x.tonnes, x.loads, x.note])) },
+    filename: "road_layers",
   });
 }

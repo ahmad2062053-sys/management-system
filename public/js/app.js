@@ -44,6 +44,7 @@ const navOn = (x, admin) => (!x[3] || admin) && (!x[4] || store.tickets());
 const tabbar = () => TABBAR.map((x) => (x[0] === "loads" && !store.tickets() ? ["daily", "daily", "#/daily", "dailyTab"] : x));
 // [icon, label, open, "t": only with truck loads by ticket, "d": only without]
 const QUICK_ALL = [
+  ["clipboard", "siteReport", () => import("./siteday.js").then((m) => m.siteDayForm())],
   ["daily", "addDaily", () => P.dailyForm()], ["spray", "addPrime", () => P.primeForm()], ["roller", "addPaving", () => P.pavingForm()], ["truck", "addLoad", () => P.loadForm(), "t"], ["receipt", "addExpense", () => P.expenseForm()], ["meal", "addMeal", () => P.mealForm()],
   ["wallet", "payMasul", () => P.masulPayForm(), "d"], ["wallet", "payDriver", () => P.driverPayForm(), "t"], ["equipment", "addUsage", () => P.equseForm()], ["invoice", "newCert", () => P.invoiceForm()],
   ["inbox", "newReceipt", () => P.receiptForm()], ["road", "newProject", () => P.projectForm()],

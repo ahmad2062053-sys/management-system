@@ -84,15 +84,20 @@ export function tankTotals(list) {
   });
   return o;
 }
-// Asphalt layers laid by the paver: stabilizer (on the prime coat), then binder (on the tack coat)
-export const LAYERS = ["stab", "binder"];
-export const layerOf = (x) => (x.layer === "binder" ? "binder" : "stab");
+// Road layers recorded by m²: sub-base (crushed stone), then the asphalt layers laid by the paver:
+// stabilizer (on the prime coat), then binder (on the tack coat)
+export const LAYERS = ["subbase", "stab", "binder"];
+export const layerOf = (x) => (x.layer === "binder" ? "binder" : x.layer === "subbase" ? "subbase" : "stab");
+export const isAsphalt = (k) => k === "stab" || k === "binder";
+// What the contract of a project includes. Projects saved before this choice existed include everything.
+export const scopeOf = (p) => ({ subbase: !p || p.inSub !== false, stab: !p || p.inStab !== false, binder: !p || p.inBinder !== false });
+export const projectLayers = (p) => { const sc = scopeOf(p); return LAYERS.filter((k) => sc[k]); };
 export function pavingTotals(list) {
-  const o = { n: list.length, area: 0, t: 0, stab: 0, binder: 0, stabT: 0, binderT: 0, loads: 0, days: 0 };
+  const o = { n: list.length, area: 0, t: 0, subbase: 0, stab: 0, binder: 0, subbaseT: 0, stabT: 0, binderT: 0, asph: 0, loads: 0, days: 0 };
   const dd = new Set();
   list.forEach((x) => {
     const a = Number(x.area) || 0, tn = Number(x.tonnes) || 0, k = layerOf(x);
-    o.area += a; o.t += tn; o[k] += a; o[k + "T"] += tn; o.loads += Number(x.loads) || 0; if (x.date) dd.add(x.date);
+    o.area += a; o.t += tn; o[k] += a; o[k + "T"] += tn; if (isAsphalt(k)) o.asph += a; o.loads += Number(x.loads) || 0; if (x.date) dd.add(x.date);
   });
   o.days = dd.size;
   return o;
@@ -149,8 +154,9 @@ export function earnedByMonth(p) {
 }
 
 // ---------- the road's stages, in the order they are done ----------
-// sub-base (deliveries) → prime coat → stabilizer → tack coat → binder. A stage is done when its m² reach the
-// road area, or when the project is finished.
+// sub-base → prime coat → stabilizer → tack coat → binder. A stage is done when its m² reach the road area,
+// or when the project is finished. Only the layers in the project's contract are listed (a prime coat goes
+// under any asphalt, a tack coat between stabilizer and binder), plus any stage that already has records.
 export function roadStages(p) {
   const pid = p.id, road = Number(p.area) || 0, del = deliveries(pid);
   const span = (dates) => dates.filter(Boolean).reduce((o, d) => ({ first: !o.first || d < o.first ? d : o.first, last: d > o.last ? d : o.last }), { first: "", last: "" });
@@ -160,17 +166,18 @@ export function roadStages(p) {
     const dl = o.mat ? delOf(o.mat) : null, area = o.noArea ? 0 : sum(xs, (x) => Number(x.area) || 0);
     const sp = span(xs.map((x) => x.date).concat(dl ? dl.dates : []));
     const started = xs.length > 0 || !!(dl && (dl.n || dl.t || dl.m));
-    const pct = !o.noArea && road ? area / road : null;
+    const pct = !o.noArea && road && xs.length ? area / road : null;
     const state = !started ? "not" : (pct != null && pct >= 0.995) || !isActive(p) ? "done" : "on";
     return Object.assign({ key, label, n: xs.length, area, t: sum(xs, (x) => Number(x.tonnes) || 0), del: dl, pct, state }, sp);
   };
+  const sc = scopeOf(p), want = { subbase: sc.subbase, prime: sc.stab || sc.binder, stab: sc.stab, tack: sc.stab && sc.binder, binder: sc.binder };
   const out = [
-    stage("subbase", t("matSubbase"), [], { mat: "Sub-base", noArea: true }),
+    stage("subbase", t("layer_subbase"), pv.filter((x) => layerOf(x) === "subbase"), { mat: "Sub-base" }),
     stage("prime", t("coat_prime"), pr.filter((x) => coatOf(x) === "prime")),
     stage("stab", t("layer_stab"), pv.filter((x) => layerOf(x) === "stab"), { mat: "Stabilizer" }),
     stage("tack", t("coat_tack"), pr.filter((x) => coatOf(x) === "tack")),
     stage("binder", t("layer_binder"), pv.filter((x) => layerOf(x) === "binder"), { mat: "Binder" }),
-  ];
+  ].filter((x) => want[x.key] || x.state !== "not");
   // a layer can only be finished on top of a finished one
   for (let i = out.length - 2; i >= 0; i--) if (out[i + 1].state === "done") out[i].state = "done";
   return out;

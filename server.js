@@ -18,7 +18,7 @@ const OWNER_USER = String(process.env.ADMIN_USER || "admin").trim().toLowerCase(
 const COLLECTIONS = [
   "projects", "loads", "payments", "daily", "masuls", "settings", "staff", "work",
   "boq", "progress", "invoices", "receipts", "expenses", "suppliers", "suppay",
-  "equipment", "equse", "drivers", "staffpay", "masulpay", "prime", "paving",
+  "equipment", "equse", "drivers", "staffpay", "masulpay", "prime", "paving", "sitenotes",
 ];
 const PUB = path.join(__dirname, "public");
 const DB_FILE = path.join(DATA_DIR, "db.json");
@@ -37,30 +37,50 @@ else if (fs.existsSync(path.join(__dirname, "seed.json"))) {
 }
 COLLECTIONS.forEach((c) => (db[c] = db[c] || {}));
 
-let saveTimer = null;
+let saveTimer = null, changed = true;
+// Write to a temporary file, flush it to the disk, then swap it in: a crash never leaves half a file.
 function writeNow() {
+  clearTimeout(saveTimer); saveTimer = null;
   const tmp = DB_FILE + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(db));
+  const fd = fs.openSync(tmp, "w");
+  try { fs.writeSync(fd, JSON.stringify(db)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, DB_FILE);
 }
 function persist() {
+  changed = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(writeNow, 50);
 }
 persist();
+// Railway stops the old server on every deploy: save anything still waiting first.
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { if (saveTimer) writeNow(); } catch (e) { console.error("final save failed", e); } process.exit(0); });
 
-// Daily backup in DATA_DIR/backups (keeps the last 30 days).
+// Backups in DATA_DIR/backups: one every hour (kept 2 days) and one a day (kept 60 days).
 function backup() {
   try {
-    const day = new Date().toISOString().slice(0, 10);
-    const f = path.join(BACKUP_DIR, "db-" + day + ".json");
-    if (!fs.existsSync(f)) fs.writeFileSync(f, JSON.stringify(db));
-    const all = fs.readdirSync(BACKUP_DIR).filter((n) => /^db-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
-    all.slice(0, Math.max(0, all.length - 30)).forEach((n) => fs.unlinkSync(path.join(BACKUP_DIR, n)));
+    const iso = new Date().toISOString(), day = iso.slice(0, 10), hour = day + "-" + iso.slice(11, 13);
+    const daily = path.join(BACKUP_DIR, "db-" + day + ".json");
+    if (!fs.existsSync(daily)) fs.writeFileSync(daily, JSON.stringify(db));
+    const hourly = path.join(BACKUP_DIR, "db-" + hour + ".json");
+    if (changed && !fs.existsSync(hourly)) { fs.writeFileSync(hourly, JSON.stringify(db)); changed = false; }
+    const keep = (re, n) => fs.readdirSync(BACKUP_DIR).filter((f) => re.test(f)).sort().slice(0, -n).forEach((f) => fs.unlinkSync(path.join(BACKUP_DIR, f)));
+    keep(/^db-\d{4}-\d{2}-\d{2}\.json$/, 60);
+    keep(/^db-\d{4}-\d{2}-\d{2}-\d{2}\.json$/, 48);
   } catch (e) { console.error("backup failed", e); }
 }
 setTimeout(backup, 5000);
-setInterval(backup, 6 * 3600 * 1000);
+setInterval(backup, 3600 * 1000);
+
+// Recycle bin: every deleted record is kept here (last 2000) so an administrator can bring it back.
+const TRASH_FILE = path.join(DATA_DIR, "trash.json");
+let trash = [];
+try { if (fs.existsSync(TRASH_FILE)) trash = JSON.parse(fs.readFileSync(TRASH_FILE, "utf8")); } catch (e) { console.error("trash unreadable", e); }
+function saveTrash() {
+  trash = trash.slice(-2000);
+  const tmp = TRASH_FILE + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(trash));
+  fs.renameSync(tmp, TRASH_FILE);
+}
 
 // ---------- accounts & sessions ----------
 // Everyone must sign in. The owner signs in with username ADMIN_USER (default "admin")
@@ -336,6 +356,7 @@ http.createServer(async (req, res) => {
         persist(); emit({ col, id, doc });
         audit(me, old ? "update" : "create", col, id, labelOf(col, doc));
       } else if (req.method === "DELETE") {
+        if (old) { trash.push({ t: Date.now(), u: who(me), col, id, doc: old }); try { saveTrash(); } catch (e) { console.error("trash save failed", e); } }
         delete db[col][id];
         persist(); emit({ col, id, doc: null });
         if (old) audit(me, "delete", col, id, labelOf(col, old));
@@ -446,6 +467,24 @@ http.createServer(async (req, res) => {
       return send(res, 200, readAudit(Math.min(2000, Number(url.searchParams.get("limit")) || 500)), null, req);
     }
 
+    if (p === "/api/trash") {
+      if (!isAdmin) return send(res, 403, { error: "permission-denied" });
+      if (req.method === "GET") return send(res, 200, trash.slice(-500).reverse().map((x) => ({ t: x.t, u: x.u, col: x.col, id: x.id, l: labelOf(x.col, x.doc), doc: x.doc, back: !!db[x.col] && !!db[x.col][x.id] })), null, req);
+      if (req.method === "POST") {
+        const q = await readJson(req, 1e4);
+        const i = trash.findIndex((x) => isObj(q) && x.t === q.t && x.col === q.col && x.id === q.id);
+        if (i < 0) return send(res, 404, { error: "not found" });
+        const x = trash[i];
+        if (!COLLECTIONS.includes(x.col)) return send(res, 400, { error: "bad path" });
+        if (db[x.col][x.id]) return send(res, 409, { error: "exists" });
+        db[x.col][x.id] = x.doc;
+        trash.splice(i, 1); saveTrash();
+        persist(); emit({ col: x.col, id: x.id, doc: x.doc });
+        audit(me, "restore", x.col, x.id, labelOf(x.col, x.doc));
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 405, { error: "method" });
+    }
     if (p === "/api/export") {
       if (!isAdmin) return send(res, 403, { error: "permission-denied" });
       audit(me, "export");

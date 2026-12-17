@@ -393,7 +393,7 @@ function readFieldsLoose(root, fields) {
 }
 
 export function formBody(fields, value, uidp = "f_") {
-  return `<div class="form-grid">${fields.map((f) => f.type === "section" ? `<div class="form-sec span2">${f.label}</div>` : fieldHtml(f, value[f.k] != null ? value[f.k] : f.def != null ? (typeof f.def === "function" ? f.def() : f.def) : "", uidp)).join("")}</div>`;
+  return `<div class="form-grid">${fields.map((f) => f.type === "section" ? `<div class="form-sec span2">${f.label}${f.hint ? `<small>${f.hint}</small>` : ""}</div>` : fieldHtml(f, value[f.k] != null ? value[f.k] : f.def != null ? (typeof f.def === "function" ? f.def() : f.def) : "", uidp)).join("")}</div>`;
 }
 
 // Open a form in a dialog. onSubmit(vals) may return a promise; return false to keep it open.

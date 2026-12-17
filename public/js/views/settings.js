@@ -6,6 +6,7 @@ import { esc, money, num } from "../util.js";
 import { roleLabel } from "./users.js";
 import { passwordDialog } from "../parts.js";
 import * as pwa from "../pwa.js";
+import { engineer } from "../print.js";
 
 // company-wide settings are changed by administrators only
 const openForm = (o) => baseForm(Object.assign({ editable: store.isAdmin() }, o));
@@ -22,7 +23,7 @@ export default {
     const s = store.settings(), me = store.meInfo();
     return pageHead(t("settings"), { sub: t("settingsSub") }) + `<div class="card"><div class="card-b" style="padding-top:4px;padding-bottom:4px">
       ${sec(t("company"), t("companyHelp"), `<div class="row" style="gap:16px;align-items:flex-start">${s.logoId ? `<div style="width:72px">${photo(s.logoId)}</div>` : ""}${kv([[t("companyName"), esc(s.company || "—")], [t("phone"), s.phone ? `<span dir="ltr">${esc(s.phone)}</span>` : ""], [t("address"), esc(s.address || "")]])}</div>`, "company")}
-      ${sec(t("signatures"), t("signaturesHelp"), kv([[s.sigAT || t("preparedBy"), esc(s.sigA || "—")], [s.sigBT || t("approvedBy"), esc(s.sigB || "—")]]), "sigs")}
+      ${sec(t("signatures"), t("signaturesHelp"), kv([[s.sigAT || t("preparedBy"), esc(s.sigA || engineer(s))], [s.sigBT || t("approvedBy"), esc(s.sigB || "—")], [t("preparedByEng"), esc(engineer(s))]]), "sigs")}
       ${sec(t("moneyRules"), t("moneyRulesHelp"), kv([[t("usdRate"), "1 USD = " + num(s.usdRate) + " " + t("iqd")], [t("defaultRetention"), num(s.retention, 2) + "%"], [t("defaultTax"), num(s.tax, 2) + "%"]]), "money")}
       ${sec(t("laborRules"), t("laborRulesHelp"), kv([[t("otStart"), num(s.otStart) + ":00"], [t("otDivisor"), t("otDivText", { d: num(s.otDiv) })]]), "labor")}
       ${sec(t("loadMode"), t("loadModeHelp"), `<div class="row">${[[false, "loadModeDaily"], [true, "loadModeTickets"]].map(([v, k]) => `<button type="button" class="btn${store.tickets() === v ? " btn-dark" : ""}" data-act="tickets" data-v="${v ? "1" : ""}"${store.isAdmin() ? "" : " disabled"}>${t(k)}</button>`).join("")}</div>`)}
@@ -77,6 +78,7 @@ export default {
         { k: "sigA", label: t("sigName1") },
         { k: "sigBT", label: t("sigTitle2"), ph: t("approvedBy") },
         { k: "sigB", label: t("sigName2") },
+        { k: "engineer", label: t("engineerName"), ph: t("defEngineer"), span: 2 },
       ],
       onSubmit: saveSettings,
     }),

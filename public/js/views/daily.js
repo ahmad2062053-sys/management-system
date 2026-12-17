@@ -54,7 +54,7 @@ export default {
     const peopleCard = `<div class="mt">${card(t("peopleInCharge"), `<div class="chips">${ms.map((m) => `<span class="chip">${esc(m.name)}${ed ? `<button data-act="renameMasul" data-id="${esc(m.id)}" title="${t("renamePerson")}">${icon("edit")}</button><button data-act="delMasul" data-id="${esc(m.id)}" title="${t("delete")}">${icon("x")}</button>` : ""}</span>`).join("") || `<span class="muted">${t("noPeopleInCharge")}</span>`}</div>`, { sub: t("peopleInChargeSub"), actions: ed ? btn(t("add"), { kind: "ghost", sm: true, icon: "plus", act: "addMasul" }) : "" })}</div>`;
     return pageHead(t("daily"), {
       sub: t("dailySub"),
-      actions: btn(t("print"), { icon: "print", act: "print" }) + (ed ? btn(t("payMasul"), { icon: "wallet", act: "pay" }) + btn(t("addDaily"), { kind: "primary", icon: "plus", act: "add" }) : ""),
+      actions: btn(t("print"), { icon: "print", act: "print" }) + btn(t("siteReport"), { icon: "download", act: "siteReport" }) + (ed ? btn(t("payMasul"), { icon: "wallet", act: "pay" }) + btn(t("addDaily"), { kind: "primary", icon: "plus", act: "add" }) : ""),
     }) + filters([
       { type: "select", k: "project", label: t("project"), opts: C.projectOpts(false), v: s.project },
       { type: "select", k: "masul", label: t("inCharge"), opts: ms.map((m) => [m.name, m.name]), v: s.masul },
@@ -78,6 +78,7 @@ export default {
       </div>`;
   },
   actions: {
+    siteReport: async (d, ctx) => (await import("../siteday.js")).siteDayForm({ project: ctx.s.project || "" }),
     add: (d, ctx) => P.dailyForm(Object.assign({}, ctx.s.project ? { project: ctx.s.project } : {}, ctx.s.masul ? { masul: ctx.s.masul } : {})),
     pay: (d, ctx) => P.masulPayForm(Object.assign({}, d.v || ctx.s.masul ? { masul: d.v || ctx.s.masul } : {}, ctx.s.project ? { project: ctx.s.project } : {})),
     editPay: (d) => P.masulPayForm(store.get("masulpay", d.id)),

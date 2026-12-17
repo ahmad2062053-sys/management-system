@@ -89,7 +89,7 @@ function dayPanel(s) {
   return card(t(yday ? "yesterdayOnSite" : "todayOnSite"), tiles + body, {
     cls: "today-card",
     sub: `<span dir="ltr">${fmtDate(d)}</span>`,
-    actions: seg([["today", t("today")], ["yesterday", t("yesterday")]], yday ? "yesterday" : "today", "day"),
+    actions: seg([["today", t("today")], ["yesterday", t("yesterday")]], yday ? "yesterday" : "today", "day") + btn(t("siteReportShort"), { kind: "primary", sm: true, icon: "download", act: "siteReport", data: { d } }),
   });
 }
 
@@ -208,6 +208,7 @@ export default {
   actions: {
     period: (d, ctx) => { ctx.s.period = d.v; ctx.rerender(); },
     day: (d, ctx) => { ctx.s.day = d.v; ctx.rerender(); },
+    siteReport: async (d) => (await import("../siteday.js")).siteDayForm({ date: d.d }),
     newProject: async () => { (await import("../parts.js")).projectForm(); },
   },
 };
