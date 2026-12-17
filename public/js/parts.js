@@ -320,6 +320,55 @@ export const pavingCols = ({ project = true } = {}) => [
 const STAGE_TAB = { subbase: "daily", prime: "prime", stab: "paving", tack: "prime", binder: "paving" };
 const STAGE_TONE = { done: "good", on: "info", not: "" };
 const STAGE_TXT = { done: "stgDone", on: "stgOn", not: "stgNot" };
+// A 3D cut through the road: the layers stacked as they are built (sub-base at the bottom, binder on top).
+// Each layer reaches as far along the road as its share of the road area; the dashed block is the whole road.
+// Without a road area a started layer is drawn the length of the layer above it (or full and faint).
+const LAYER_LOOK = {
+  subbase: { h: 30, front: "#b89468", top: "#d4b78e", side: "#98764c", tex: "g" },
+  prime: { h: 7, front: "#7b4b1f", top: "#a36d37", side: "#5c3714" },
+  stab: { h: 22, front: "#4a4f58", top: "#666c77", side: "#373b42", tex: "s" },
+  tack: { h: 7, front: "#342a20", top: "#4c3e31", side: "#221b14" },
+  binder: { h: 18, front: "#2a2e35", top: "#3d424c", side: "#1b1e23", tex: "s" },
+};
+let roadN = 0;
+function roadSvg(S, p) {
+  const id = "rd" + ++roadN, x0 = 12, W = 206, B = 148, dx = 46, dy = 27;
+  const f = S.map((x) => (x.state === "not" ? 0 : x.pct != null ? Math.max(0.04, Math.min(1, x.pct)) : x.state === "done" ? 1 : null));
+  const faint = S.map(() => false);
+  for (let i = f.length - 1; i >= 0; i--) if (f[i] === null) { const up = Math.max(0, ...f.slice(i + 1).map((v) => v || 0)); f[i] = up || 1; faint[i] = !up; }
+  const P = (pts) => pts.map((q) => q.map((n) => Math.round(n * 10) / 10).join(",")).join(" ");
+  const faces = (a, b, yt, yb) => ({ top: P([[a, yt], [b, yt], [b + dx, yt - dy], [a + dx, yt - dy]]), side: P([[b, yt], [b + dx, yt - dy], [b + dx, yb - dy], [b, yb]]) });
+  const H = sum(S, (x) => LAYER_LOOK[x.key].h), end = x0 + W;
+  const g = faces(x0, end, B - H, B);
+  let y = B, layers = "";
+  S.forEach((x, i) => {
+    const L_ = LAYER_LOOK[x.key], yb = y, yt = y - L_.h; y = yt;
+    if (!f[i]) return;
+    const b = x0 + f[i] * W, fc = faces(x0, b, yt, yb);
+    const tex = L_.tex ? `<rect x="${x0}" y="${yt}" width="${(b - x0).toFixed(1)}" height="${L_.h}" fill="url(#${id}${L_.tex})"/>` : "";
+    const mark = x.key === "binder" ? `<line x1="${x0 + dx / 2 + 6}" y1="${(yt - dy / 2).toFixed(1)}" x2="${(b + dx / 2 - 4).toFixed(1)}" y2="${(yt - dy / 2).toFixed(1)}" stroke="#f5b400" stroke-width="1.8" stroke-dasharray="9 7" stroke-linecap="round"/>` : "";
+    layers += `<g${faint[i] ? ' opacity=".55"' : ""}><polygon points="${fc.top}" fill="${L_.top}"/><polygon points="${fc.side}" fill="${L_.side}"/><rect x="${x0}" y="${yt}" width="${(b - x0).toFixed(1)}" height="${L_.h}" fill="${L_.front}"/>${tex}<line x1="${x0}" y1="${yt}" x2="${b.toFixed(1)}" y2="${yt}" stroke="#fff" stroke-opacity=".28" stroke-width=".8"/>${mark}</g>`;
+  });
+  const aria = t("roadStages") + ": " + S.map((x) => x.label + " " + (x.pct != null && x.area ? pct(x.pct) : t({ done: "stgDone", on: "stgOn", not: "stgNot" }[x.state]))).join("، ");
+  return `<svg viewBox="0 ${B - H - dy - 10} ${end + dx + 8} ${H + dy + 26}" role="img" aria-label="${esc(aria)}">
+    <defs>
+      <filter id="${id}b" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+      <pattern id="${id}g" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.8" r="1" fill="#000" fill-opacity=".16"/><circle cx="5" cy="5.2" r=".8" fill="#fff" fill-opacity=".3"/><circle cx="5.4" cy="1.4" r=".55" fill="#000" fill-opacity=".12"/></pattern>
+      <pattern id="${id}s" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="2" r=".7" fill="#fff" fill-opacity=".18"/><circle cx="4.5" cy="4.6" r=".55" fill="#fff" fill-opacity=".12"/></pattern>
+    </defs>
+    <ellipse cx="${x0 + (W + dx) / 2}" cy="${B - dy / 2 + 4}" rx="${(W + dx) / 2 + 6}" ry="${dy / 2 + 6}" fill="#0b0d10" fill-opacity="${f[0] ? ".28" : ".1"}" filter="url(#${id}b)"/>
+    <g class="rd-ghost"><polygon points="${g.top}"/><polygon points="${g.side}"/><rect x="${x0}" y="${B - H}" width="${W}" height="${H}"/></g>
+    ${layers}
+  </svg>`;
+}
+// legend for the drawing: top layer first, a swatch in the layer's colour, its name and share of the road
+function roadLegend(S) {
+  return `<ul class="rd-leg">${S.slice().reverse().map((x) => {
+    const L_ = LAYER_LOOK[x.key], off = x.state === "not";
+    return `<li${off ? ' class="off"' : ""}><i style="background:${L_.top};border-color:${L_.side}"></i><b>${esc(String(x.label).replace(/\s*\(.*\)\s*$/, ""))}</b>${!off && x.pct != null ? `<span>${pct(x.pct)}</span>` : ""}</li>`;
+  }).join("")}</ul>`;
+}
+
 export function stagesCard(p, { title = t("roadStages") } = {}) {
   const S = C.roadStages(p), base = "#/project/" + p.id + "/";
   const tn = (v) => tonnes(v) + " " + t("u_tonneShort");
@@ -341,7 +390,8 @@ export function stagesCard(p, { title = t("roadStages") } = {}) {
       <div class="stg-v">${v}</div>
     </a>`;
   };
-  return card(title, `<div class="stages">${S.map(li).join("")}</div>`, { sub: t("roadStagesHint") + (Number(p.area) ? " · " + t("roadArea") + ": " + num(p.area) : "") });
+  const hint = !Number(p.area) && S.some((x) => x.state !== "not") ? `<div class="road3d-hint">${t("stgAreaHint")}</div>` : "";
+  return card(title, `<div class="road3d"><div class="rd-row">${roadSvg(S, p)}${roadLegend(S)}</div>${hint}</div><div class="stages">${S.map(li).join("")}</div>`, { sub: t("roadStagesHint") + (Number(p.area) ? " · " + t("roadArea") + ": " + num(p.area) : "") });
 }
 export function pavingForm(x = {}) {
   const id = x.id;

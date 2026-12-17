@@ -149,6 +149,23 @@ input:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(24
  .side{justify-content:flex-start;padding:22px max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
  form{padding:24px 20px;border-radius:16px}
 }
+/* 3D depth, matching the app: raised card, sunken fields, a gold button that presses in */
+form{border-color:transparent;background:linear-gradient(180deg,#fff,#f7f8fa);box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(16,24,40,.06),0 2px 4px rgba(16,24,40,.06),0 14px 30px -6px rgba(16,24,40,.16),0 32px 70px -20px rgba(16,24,40,.22)}
+:root[data-theme=dark] form{background:linear-gradient(180deg,#1b1f25,#15181d);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 0 0 1px rgba(0,0,0,.5),0 14px 30px -6px rgba(0,0,0,.6),0 32px 70px -20px rgba(0,0,0,.7)}
+input[type=text],input[type=password]{background:#eef0f3;border-color:#d6dae1;box-shadow:inset 0 2px 3px rgba(16,24,40,.08),inset 0 1px 1px rgba(16,24,40,.06)}
+:root[data-theme=dark] input[type=text],:root[data-theme=dark] input[type=password]{background:#0f1215;border-color:#2b3039;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+input[type=text]:focus,input[type=password]:focus{background:var(--card);box-shadow:inset 0 1px 2px rgba(16,24,40,.06),0 0 0 3px rgba(245,180,0,.3)}
+.go{background:linear-gradient(180deg,#ffd84d,#f5b400);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 0 #c48e00,0 6px 14px -2px rgba(196,142,0,.45);transition:transform .08s,box-shadow .08s,filter .15s}
+:root[data-theme=dark] .go{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 3px 0 #8f6700,0 8px 18px -4px rgba(0,0,0,.7)}
+.go:hover{background:linear-gradient(180deg,#ffdd5e,#f7b900);filter:brightness(1.02)}
+.go:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 #c48e00,0 2px 4px rgba(196,142,0,.3)}
+.go:focus-visible{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 3px 0 #c48e00,0 0 0 5px rgba(245,180,0,.4)}
+.langs{box-shadow:inset 0 1px 3px rgba(16,24,40,.12)}
+.langs button.on{background:linear-gradient(180deg,#fff,#f3f4f6);box-shadow:inset 0 1px 0 #fff,0 1px 0 rgba(16,24,40,.08),0 2px 5px rgba(16,24,40,.12)}
+:root[data-theme=dark] .langs{box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+:root[data-theme=dark] .langs button.on{background:linear-gradient(180deg,#2a2f37,#20242b);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 2px 5px rgba(0,0,0,.5)}
+.mark{background:linear-gradient(180deg,#ffd84d,#f5b400);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.12),0 3px 0 #c48e00,0 8px 20px rgba(245,180,0,.28)}
+@media(prefers-reduced-motion:reduce){.go:active{transform:none}}
 </style>
 </head>
 <body>

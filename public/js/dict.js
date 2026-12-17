@@ -482,6 +482,7 @@ export default {
   stgOn: ["لە کاردایە", "قيد التنفيذ", "In progress"],
   stgDone: ["تەواو", "مكتمل", "Done"],
   ofRoadArea: ["{p} ی ڕووبەری جادە", "{p} من مساحة الطريق", "{p} of the road area"],
+  stgAreaHint: ["ڕووبەری جادە لە زانیاری پڕۆژە بنووسە بۆ ئەوەی درێژی هەر چینێک ڕاست دەربکەوێت", "اكتب مساحة الطريق في معلومات المشروع لتظهر أطوال الطبقات بدقة", "Enter the road area in the project details to draw each layer to scale"],
   dailyQtyHint: ["تەن: 400,000 یان 400\u00a0000 واتە 400 تەن · 1\u00a0000\u00a0000 واتە 1000 تەن. مەتر: خۆکار = ژمارەی بار × مەتر", "طن: 400,000 أو 400\u00a0000 تعني 400 طن · 1\u00a0000\u00a0000 تعني 1000 طن. متر: تلقائياً = عدد الحمولات × المتر", "Tonnes: 400,000 or 400\u00a0000 means 400 t · 1\u00a0000\u00a0000 means 1000 t. Metres: worked out as loads × metres"],
   dailyPrice: ["نرخ (بۆ تەنێک یان مەترێک)", "السعر (للطن أو المتر)", "Price (per tonne or metre)"],
   dailyAmount: ["کۆی پارە", "المبلغ الإجمالي", "Total amount"],

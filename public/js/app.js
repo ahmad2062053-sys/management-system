@@ -412,6 +412,31 @@ function bind() {
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); });
 }
 
+// ---------- 3D: a card you can open leans a little under the pointer (mouse and pen only) ----------
+function tilt() {
+  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const SEL = "a.kpi, .pcard, .dproj-i";
+  let cur = null, ev = null, raf = 0;
+  const reset = (el) => { el.classList.remove("tilting"); el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); };
+  document.addEventListener("pointermove", (e) => {
+    const el = e.target.closest ? e.target.closest(SEL) : null;
+    if (cur && cur !== el) { reset(cur); cur = null; }
+    if (!el) return;
+    cur = el; ev = e;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (!cur || !ev || !cur.isConnected) return;
+      const r = cur.getBoundingClientRect();
+      const x = Math.max(-0.5, Math.min(0.5, (ev.clientX - r.left) / r.width - 0.5)), y = Math.max(-0.5, Math.min(0.5, (ev.clientY - r.top) / r.height - 0.5));
+      cur.classList.add("tilting");
+      cur.style.setProperty("--ry", (x * 7).toFixed(2) + "deg");
+      cur.style.setProperty("--rx", (-y * 7).toFixed(2) + "deg");
+    });
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => { if (cur) { reset(cur); cur = null; } });
+}
+
 // ---------- boot ----------
 async function boot() {
   applyLang();
@@ -429,6 +454,7 @@ async function boot() {
   shell();
   initTooltips();
   bind();
+  tilt();
   const shellKey = () => [store.settings().company, store.settings().logoId, store.tickets()].join("|");
   let lastCompany = shellKey();
   store.onChange((cols) => {
